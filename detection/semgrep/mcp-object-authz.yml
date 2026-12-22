@@ -561,8 +561,8 @@ rules:
   - javascript
   - typescript
   severity: WARNING
-  message: 'An object is fetched by id through a query filter that carries no tenant key (workspaceId / projectId / organizationId / orgId / tenantId / accountId / userId / ownerId). If the entity is multi-tenant,
-    the query matches on id alone and any caller''s id resolves regardless of tenant -- the query-scoped form of object-level authorization failure (BOLA / IDOR, CWE-639). This is the shape CVE-2026-54052
+  message: 'An object is fetched or changed by id (or, for findFirst, by slug) through a query filter that carries no tenant key (workspaceId / projectId / organizationId / orgId / tenantId / accountId / userId / ownerId). If the entity is multi-tenant,
+    the query matches on that value alone and any caller''s value resolves regardless of tenant -- the query-scoped form of object-level authorization failure (BOLA / IDOR, CWE-639). This is the shape CVE-2026-54052
     (n8n, CVSS 9.6) took: a table fetched by a sequential id with the tenant column left out of the WHERE. Bind the tenant key into the same filter, sourced from the session, e.g. findOneBy({ id, workspaceId
     }). A guard-call detector never sees this, because there is no guard call to be missing -- the authorization is the tenant key inside the filter. Confirm the entity is genuinely tenant-scoped before
     treating this as a bug (a globally-owned table is a true negative).
@@ -570,14 +570,29 @@ rules:
     '
   patterns:
   - pattern-either:
-    - pattern: $REPO.findOneBy($FILTER)
-    - pattern: $REPO.findNoteBy($FILTER)
-    - pattern: '$REPO.findOne({ where: $FILTER })'
-    - pattern: $REPO.delete($FILTER)
-    - pattern: $REPO.softDelete($FILTER)
-  - metavariable-pattern:
-      metavariable: $FILTER
-      pattern: '{ id: $ID }'
+    - patterns:
+      - pattern-either:
+        - pattern: $REPO.findOneBy($FILTER)
+        - pattern: $REPO.findNoteBy($FILTER)
+        - pattern: '$REPO.findOne({ where: $FILTER })'
+        - pattern: $REPO.delete($FILTER)
+        - pattern: $REPO.softDelete($FILTER)
+        - pattern: '$REPO.findFirst({ where: $FILTER })'
+        - pattern: '$REPO.update({ where: $FILTER })'
+      - metavariable-pattern:
+          metavariable: $FILTER
+          pattern: '{ id: $ID }'
+    # A slug is a caller-named handle too. Limited to findFirst: a findUnique on
+    # a globally unique slug is usually a public lookup.
+    - patterns:
+      - pattern: '$REPO.findFirst({ where: $FILTER })'
+      - metavariable-pattern:
+          metavariable: $FILTER
+          pattern: '{ slug: $SLUG }'
+    # Drizzle relational reads: the whole filter is one equality on the id. A
+    # scoped read combines it with and(...), which these two do not match.
+    - pattern: '$TABLE.findFirst({ where: eq($COLUMNS.id, $ID) })'
+    - pattern: '$TABLE.findFirst({ where: ($ROW, $OPS) => eq($ROW.id, $ID) })'
   - pattern-not:
       patterns:
       - pattern-either:
@@ -589,7 +604,7 @@ rules:
         - pattern: '$REPO.$M({ where: { ..., $KEY: $V } })'
       - metavariable-regex:
           metavariable: $KEY
-          regex: (?i)^(workspaceId|projectId|organizationId|orgId|tenantId|accountId|userId|ownerId|teamId|realmId|namespaceId)$
+          regex: (?i)^(workspace|project|organization|org|tenant|account|user|owner|team|realm|namespace)_?id$
   metadata:
     cwe:
     - CWE-639

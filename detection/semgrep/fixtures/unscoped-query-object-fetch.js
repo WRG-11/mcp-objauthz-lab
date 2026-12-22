@@ -46,3 +46,34 @@ async function deletePrismaWhereSafe({ id, workspaceId }) {
   // ok: mcp-unscoped-query-object-fetch
   return prisma.record.delete({ where: { id, workspaceId } });
 }
+
+// The lookup Prisma code uses when the filter is not a unique key.
+async function findFirstByIdVuln({ id }) {
+  // ruleid: mcp-unscoped-query-object-fetch
+  return prisma.record.findFirst({ where: { id } });
+}
+
+async function findFirstByIdSafe({ id, workspaceId }) {
+  // ok: mcp-unscoped-query-object-fetch
+  return prisma.record.findFirst({ where: { id, workspaceId } });
+}
+
+// Drizzle relational reads also take `where` as a callback.
+async function drizzleCallbackVuln({ recordId }) {
+  // ruleid: mcp-unscoped-query-object-fetch
+  return db.query.records.findFirst({ where: (record, { eq }) => eq(record.id, recordId) });
+}
+
+async function drizzleCallbackSafe({ recordId, workspaceId }) {
+  // ok: mcp-unscoped-query-object-fetch
+  return db.query.records.findFirst({
+    where: (record, { and, eq }) => and(eq(record.id, recordId), eq(record.workspaceId, workspaceId)),
+  });
+}
+
+// A single equality on the tenant column is a scoped read, not the bug.
+async function drizzleTenantOnlySafe({ workspaceId }) {
+  // ok: mcp-unscoped-query-object-fetch
+  return db.query.records.findFirst({ where: eq(records.workspaceId, workspaceId) });
+}
+

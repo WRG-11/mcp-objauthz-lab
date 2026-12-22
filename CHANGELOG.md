@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `mcp-unscoped-query-object-fetch` now reads four ORM shapes it missed: Prisma
+  `findFirst` by id or by slug, Prisma `update` keyed on the id alone, and the
+  Drizzle relational `findFirst` whose whole filter is one `eq` on the id.
+  `detection/semgrep/fixtures/unscoped-query-orm-public-findings.js` reproduces
+  the shapes of publicly disclosed, fixed findings with invented names, each
+  with its source link and a bound twin.
+- The same rule accepts `snake_case` tenant keys (`user_id`, `workspace_id`),
+  so a query bound that way is no longer reported.
 - `detection/check-annotations.js` checks every `ruleid:` / `ok:` marker in the
   detection fixtures: a `ruleid:` line must be covered by a finding of its rule,
   and an `ok:` line must not be. Known failures are listed one by one in
