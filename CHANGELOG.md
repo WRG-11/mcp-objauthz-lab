@@ -6,8 +6,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The README and `challenges/README.md` said the lab runs over stdio with no
+  network. S10 and S11 use the HTTP server on `127.0.0.1`, and both pages now say so.
+- The README said eleven object-authz rules run against Python; twelve do.
+- Entries that shipped in 3.3.0 no longer sit under a second `Unreleased`
+  heading further down this file.
+- `docs/configuration.md` now lists `PORT` and `HOST`.
+- A broken in-page link in `skills/mcp-audit/SKILL.md`.
+- The pull-request template now says to rename `dist/` before the SDK scan:
+  semgrep skips it, and the skipped tree reports a clean `0`.
+- `CONTRIBUTING.md` installs the semgrep version CI pins and runs the
+  fixture-annotation check that CI runs.
+
 ### Added
 
+- `mcp-unscoped-query-object-fetch` now reads four ORM shapes it missed: Prisma
+  `findFirst` by id or by slug, Prisma `update` keyed on the id alone, and the
+  Drizzle relational `findFirst` whose whole filter is one `eq` on the id. The
+  `update` and Drizzle shapes are read only when the id is the caller's own
+  input, a destructured argument or a request field. By id alone they are also
+  how ordinary code writes a row it has just checked and loads the caller's own
+  organization, and reading every one of them was mostly noise on public MCP
+  servers.
+  `detection/semgrep/fixtures/unscoped-query-orm-public-findings.js` reproduces
+  the shapes of publicly disclosed, fixed findings with invented names, each
+  with its source link and a bound twin.
+- The same rule accepts `snake_case` tenant keys (`user_id`, `workspace_id`),
+  so a query bound that way is no longer reported.
 - `detection/check-annotations.js` checks every `ruleid:` / `ok:` marker in the
   detection fixtures: a `ruleid:` line must be covered by a finding of its rule,
   and an `ok:` line must not be. Known failures are listed one by one in
@@ -24,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The lab needs Node.js 22 or newer: Node.js 20 left support on 2026-04-30. CI
+  runs the tests and the PoC on 22 and on 26.
 - The README is shorter: 748 lines down to 315. The scenario walkthroughs, the
   hunt checklist, the file map, the environment-variable table and the
   detection measurement notes moved to `docs/` unchanged. The prose that stays
@@ -842,7 +871,7 @@ zero findings across the 336 JavaScript/TypeScript files of the official
 `@modelcontextprotocol/sdk` — with a planted canary proving the scan reached
 that tree rather than silently skipping it.
 
-## [Unreleased]
+## [3.3.0] - 2026-08-22
 
 ### Fixed
 
@@ -877,8 +906,6 @@ that tree rather than silently skipping it.
   all-fixed command each fail too. Add an S8 and it names every file left behind.
 
   Suite is now 51 tests (was 42).
-
-## [3.3.0] - 2026-08-22
 
 ### Added
 

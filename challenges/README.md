@@ -21,7 +21,8 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 
 ## Ground rules
 
-- Each challenge runs the server locally over stdio — no network, no third party.
+- Each challenge runs the server on your machine, with no third party: over stdio,
+  or over HTTP on `127.0.0.1` for S10 and S11.
 - Use any MCP client (the included `poc/exploit.js`, Claude Desktop, Cursor, etc.).
 - Do not modify server source; only change env vars and tool/resource arguments.
 - The toggles are independent — setting `LAB_S2` never changes S1/S3/S4/S5/S6/S7/S8/S9/S10/S11/S12/S13.
@@ -34,7 +35,8 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 
 ## How to interact with the server
 
-The lab uses stdio transport. The easiest way to call tools interactively is
+Except for S10 and S11, which use the HTTP server (see their Setup), the lab uses
+the stdio transport. The easiest way to call tools interactively is
 to wire it into an MCP host (Claude Desktop, Cursor) or write a small client
 using `@modelcontextprotocol/sdk`. See `poc/exploit.js` for a working example.
 

@@ -83,10 +83,12 @@ fails to parse silences the entire rule while scans still exit 0.
 npm test                                        # the lab's own unit tests
 npm run poc                                     # the exploit walkthroughs
 
-pip install semgrep
+pip install -r detection/requirements.txt       # the version CI pins; the count is exact
 semgrep --config detection/semgrep/ \
         detection/semgrep/fixtures/ --no-git-ignore --quiet --json \
         --output=/tmp/fixtures.json             # count must match ci.yml
+node detection/check-annotations.js /tmp/fixtures.json \
+        detection/semgrep/fixtures detection/fixture-annotation-baseline.json
 
 semgrep --config detection/semgrep/ src/
 ```

@@ -18,6 +18,13 @@ Each scenario is controlled by an independent env var (all default to `"vuln"`):
 | `LAB_S12` | S12 — `note_batch_resolve` | Batch returns all resolved notes regardless of org | Each resolved note filtered to `session.orgId` |
 | `LAB_S13` | S13 — `note_get_by_token_scope` | Token's scope/aud claim trusted as scope | Scope claim ignored; session scope always used |
 
+The HTTP server (`src/http-server.js`, used by S10 and S11) also reads:
+
+| Var | Default | Effect |
+|---|---|---|
+| `PORT` | `3010` | Port it listens on |
+| `HOST` | `127.0.0.1` | Address it binds. Change it only if a non-loopback listener is intentional: the server is vulnerable by default |
+
 Run all scenarios in their fixed state:
 
 ```bash

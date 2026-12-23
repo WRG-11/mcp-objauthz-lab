@@ -148,6 +148,24 @@ test("package-lock.json is committed, not ignored, and agrees with package.json"
   assert.deepEqual(noIntegrity, [], "lockfile entries without an integrity hash");
 });
 
+// A Node.js release leaves support on a fixed date, and the floor is written in
+// several places. When one moves and the others do not, readers are told a version
+// works that nothing has run.
+test("package.json, the lockfile, the README and CI agree on the oldest Node.js release", () => {
+  const engines = JSON.parse(read("package.json")).engines.node;
+  const floor = engines.match(/^>=(\d+)$/)?.[1];
+  assert.ok(floor, `engines.node must read >=N, got ${engines}`);
+  assert.equal(JSON.parse(read("package-lock.json")).packages[""].engines?.node, engines);
+
+  const tested = [...read(".github/workflows/ci.yml").matchAll(/^\s*node-version:\s*"(\d+)"/gm)].map((m) => Number(m[1]));
+  assert.equal(Math.min(...tested), Number(floor), `CI runs ${tested}, the floor is ${floor}`);
+  assert.ok(Math.max(...tested) > Number(floor), `CI runs ${tested}: no release newer than the floor`);
+
+  const stated = [...read("README.md").matchAll(/Node(?:\.js)? (\d+) or (?:newer|later)/g)].map((m) => m[1]);
+  assert.equal(stated.length, 2, `expected the quick start and Requirements to name the floor, saw ${stated}`);
+  assert.deepEqual(stated, [floor, floor]);
+});
+
 test("CI installs node dependencies with npm ci, never npm install", () => {
   const blocks = workflowFiles.flatMap(runBlocks);
   const loose = blocks.filter((b) => /\bnpm\s+(install|i)\b/.test(b.body));
