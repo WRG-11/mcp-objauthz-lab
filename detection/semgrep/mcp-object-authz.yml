@@ -578,10 +578,32 @@ rules:
         - pattern: $REPO.delete($FILTER)
         - pattern: $REPO.softDelete($FILTER)
         - pattern: '$REPO.findFirst({ where: $FILTER })'
-        - pattern: '$REPO.update({ where: $FILTER })'
       - metavariable-pattern:
           metavariable: $FILTER
           pattern: '{ id: $ID }'
+    # A Prisma update by id alone and a Drizzle findFirst with a single eq on the
+    # id are also how ordinary code writes a row it has just checked and loads the
+    # caller's own organization. Read every one and most new findings on public MCP
+    # servers were those, so both are read only when the id is the caller's own
+    # input: a destructured argument of an enclosing function, or a request or
+    # argument field. A scoped Drizzle read combines the eq with and(...), which
+    # these do not match.
+    - patterns:
+      - pattern-either:
+        - pattern: '$REPO.update({ where: { id: $ID } })'
+        - pattern: '$REPO.findFirst({ where: eq($COLUMNS.id, $ID) })'
+        - pattern: '$REPO.findFirst({ where: ($ROW, $OPS) => eq($ROW.id, $ID) })'
+      - pattern-either:
+        - pattern-inside: 'function $F({..., $ID, ...}, ...) { ... }'
+        - pattern-inside: '({..., $ID, ...}, ...) => { ... }'
+    - patterns:
+      - pattern-either:
+        - pattern: '$REPO.update({ where: { id: $ID } })'
+        - pattern: '$REPO.findFirst({ where: eq($COLUMNS.id, $ID) })'
+        - pattern: '$REPO.findFirst({ where: ($ROW, $OPS) => eq($ROW.id, $ID) })'
+      - metavariable-regex:
+          metavariable: $ID
+          regex: ^(req\.|request\.)?(params|body|query|args|input)\??\.\w+$
     # A slug is a caller-named handle too. Limited to findFirst: a findUnique on
     # a globally unique slug is usually a public lookup.
     - patterns:
@@ -589,10 +611,6 @@ rules:
       - metavariable-pattern:
           metavariable: $FILTER
           pattern: '{ slug: $SLUG }'
-    # Drizzle relational reads: the whole filter is one equality on the id. A
-    # scoped read combines it with and(...), which these two do not match.
-    - pattern: '$TABLE.findFirst({ where: eq($COLUMNS.id, $ID) })'
-    - pattern: '$TABLE.findFirst({ where: ($ROW, $OPS) => eq($ROW.id, $ID) })'
   - pattern-not:
       patterns:
       - pattern-either:

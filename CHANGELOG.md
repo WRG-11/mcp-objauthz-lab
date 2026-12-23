@@ -10,7 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `mcp-unscoped-query-object-fetch` now reads four ORM shapes it missed: Prisma
   `findFirst` by id or by slug, Prisma `update` keyed on the id alone, and the
-  Drizzle relational `findFirst` whose whole filter is one `eq` on the id.
+  Drizzle relational `findFirst` whose whole filter is one `eq` on the id. The
+  `update` and Drizzle shapes are read only when the id is the caller's own
+  input, a destructured argument or a request field. By id alone they are also
+  how ordinary code writes a row it has just checked and loads the caller's own
+  organization, and reading every one of them was mostly noise on public MCP
+  servers.
   `detection/semgrep/fixtures/unscoped-query-orm-public-findings.js` reproduces
   the shapes of publicly disclosed, fixed findings with invented names, each
   with its source link and a bound twin.
