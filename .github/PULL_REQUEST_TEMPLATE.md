@@ -19,11 +19,11 @@ below are the ones that have actually caught mistakes in this repo.
       A rule that flags everything passes a catch-only test.
 - [ ] Ran it against real third-party code, not just the fixture — **and proved
       the scan reached it**. Copy `node_modules/@modelcontextprotocol/sdk`
-      somewhere outside `node_modules/` first (semgrep skips that directory
-      even when told otherwise, and a skipped tree reports a clean `0`).
+      somewhere outside `node_modules/` first and rename its `dist/` (semgrep
+      skips both, and a skipped tree reports a clean `0`).
       Scan the copy, then plant a known-violating snippet inside it and
       rescan: if the canary does not fire, your `0` is not a result.
-      Current baseline: 344 files of the official SDK, zero findings.
+      Current baseline: 348 compiled files of the SDK 1.32.2, zero findings.
 - [ ] If the rule declares more than one language, every pattern parses in
       **all** of them. Semgrep marks the whole rule invalid otherwise, and the
       scan still exits 0 while reporting nothing.

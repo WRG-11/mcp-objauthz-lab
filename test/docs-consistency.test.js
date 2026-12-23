@@ -14,7 +14,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -490,4 +490,126 @@ test("challenges/README's MCP host config lists every scenario toggle", () => {
     const key = t === "LAB_S1" ? /"LAB_(MODE|S1)"/ : new RegExp(`"${t}"`);
     assert.match(env[1], key, `host config env omits ${t}`);
   }
+});
+
+// ── how many object-authz rules reach Python ───────────────────────────────
+// The root README said "Eleven" while detection/README said twelve and the
+// ruleset declared twelve.
+test("both READMEs state how many object-authz rules run against Python", () => {
+  const ids = [...read("detection/semgrep/mcp-object-authz.yml").matchAll(/^[ \t]*- id:\s*(\S+)/gm)].map((m) => m[1]);
+  const langs = ruleLanguages();
+  const python = ids.filter((id) => langs.get(id).has("python")).length;
+  const word = (n) => numberWords[n] ?? (n > 20 && n < 30 ? `twenty-${numberWords[n - 20]}` : String(n));
+  const expected = [word(python), word(ids.length)];
+
+  for (const [rel, claim] of [
+    ["README.md", /([\w-]+) of the ([\w-]+) object-authz rules run against Python/],
+    ["detection/README.md", /([\w-]+) of the ([\w-]+) run against \*\*Python/],
+  ]) {
+    const found = read(rel).replace(/\r?\n/g, " ").match(claim);
+    assert.ok(found, `${rel} no longer states the Python rule count in the expected form`);
+    assert.deepEqual([found[1].toLowerCase(), found[2].toLowerCase()], expected, `${rel} is stale`);
+  }
+});
+
+// ── every environment variable the server reads is documented ──────────────
+test("docs/configuration.md names every environment variable src/ reads", () => {
+  const names = new Set(
+    readdirSync(join(root, "src"))
+      .filter((f) => f.endsWith(".js"))
+      .flatMap((f) => [...read(`src/${f}`).matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1])),
+  );
+  assert.ok(names.size >= scenarioCount, `expected at least the scenario toggles, saw ${[...names]}`);
+  const doc = read("docs/configuration.md");
+  const missing = [...names].filter((n) => !doc.includes(`\`${n}\``));
+  assert.deepEqual(missing, [], "environment variables the configuration page never names");
+});
+
+// ── the HTTP scenarios are said out loud ───────────────────────────────────
+// S10 and S11 are exercised over HTTP on the loopback address, while the pages
+// that tell a reader what running the lab does said "stdio" and "no network".
+test("pages that describe the PoC's traffic name the loopback HTTP listener", () => {
+  const host = read("src/http-server.js").match(/process\.env\.HOST \?\? "([\d.]+)"/)?.[1];
+  assert.ok(host, "src/http-server.js no longer has a literal default HOST -- update this test");
+  assert.match(read("poc/exploit.js"), /StreamableHTTPClientTransport/);
+  const readme = read("README.md");
+  const sections = {
+    "README.md, how the PoC works": readme.match(/The PoC is a real MCP client[\s\S]*?\r?\n\r?\n/)?.[0],
+    "README.md, Safety / scope": readme.match(/## Safety \/ scope[\s\S]*?## Contributing/)?.[0],
+    "challenges/README.md, ground rules": read("challenges/README.md").match(/## Ground rules[\s\S]*?- Use any MCP client/)?.[0],
+  };
+  for (const [name, text] of Object.entries(sections)) {
+    assert.ok(text, `${name}: section not found`);
+    assert.ok(text.includes(host), `${name} never mentions ${host}`);
+    assert.doesNotMatch(text, /no\s+network|never makes a network request/i, `${name} denies the HTTP traffic`);
+  }
+});
+
+// ── a contributor runs what CI runs ────────────────────────────────────────
+// CONTRIBUTING installed an unpinned semgrep, although the fixture count CI
+// asserts is exact, and never named the per-marker check that runs after it.
+test("CONTRIBUTING's pre-PR commands use the pinned semgrep and CI's fixture checks", () => {
+  const doc = read("CONTRIBUTING.md");
+  assert.match(doc, /pip install -r detection\/requirements\.txt/);
+  const scripts = [...read(".github/workflows/ci.yml").matchAll(/^\s*node (detection\/[\w-]+\.js)\b/gm)].map((m) => m[1]);
+  assert.ok(scripts.length >= 1, "ci.yml no longer runs a detection script -- update this test");
+  for (const s of scripts) assert.ok(doc.includes(`node ${s}`), `CONTRIBUTING.md never runs ${s}`);
+});
+
+// ── one place for unreleased changes ───────────────────────────────────────
+// A second "[Unreleased]" heading sat between 3.4.0 and 3.3.0, over entries that
+// had shipped in 3.3.0.
+test("CHANGELOG has a single Unreleased heading, above every release", () => {
+  const headings = [...read("CHANGELOG.md").matchAll(/^## \[([^\]]+)\]/gm)].map((m) => m[1]);
+  assert.equal(headings[0], "Unreleased");
+  assert.equal(headings.filter((h) => h === "Unreleased").length, 1, "more than one Unreleased heading");
+});
+
+// ── links, anchors included ────────────────────────────────────────────────
+// skills/mcp-audit/SKILL.md linked "#authorization-axis" under a heading that
+// reads "### 6. Authorization axis".
+function markdownFiles(dir = root) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === "node_modules" || entry.name === ".git") return [];
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return markdownFiles(full);
+    return entry.name.endsWith(".md") ? [full] : [];
+  });
+}
+
+/** Text with fenced blocks removed: neither links nor headings live in them. */
+const prose = (file) => readFileSync(file, "utf8").replace(/^```[\s\S]*?^```/gm, "");
+
+/** Anchors GitHub serves for a page: heading slugs and explicit <a id>. */
+function anchors(file) {
+  const seen = new Map();
+  const out = new Set([...readFileSync(file, "utf8").matchAll(/<a id="([^"]+)"/g)].map((m) => m[1]));
+  for (const [, title] of prose(file).matchAll(/^#{1,6}[ \t]+(.*?)[ \t\r]*$/gm)) {
+    const slug = title
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}_\- ]/gu, "")
+      .replace(/ /g, "-");
+    const n = seen.get(slug) ?? 0;
+    seen.set(slug, n + 1);
+    out.add(n ? `${slug}-${n}` : slug);
+  }
+  return out;
+}
+
+test("every relative link in the docs resolves, anchor included", () => {
+  const broken = [];
+  let checked = 0;
+  for (const file of markdownFiles()) {
+    for (const [, href] of prose(file).replace(/`[^`\n]*`/g, "`x`").matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href)) continue;
+      const [path, anchor] = href.split("#");
+      const target = path ? join(dirname(file), path) : file;
+      checked += 1;
+      const ok = existsSync(target) && (!anchor || !target.endsWith(".md") || anchors(target).has(anchor));
+      if (!ok) broken.push(`${file.slice(root.length)} -> ${href}`);
+    }
+  }
+  assert.ok(checked >= 100, `only ${checked} relative links seen -- the link pattern no longer matches`);
+  assert.deepEqual(broken, []);
 });

@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
-          node-version: "20"
+          node-version: "22"  # oldest supported release; package.json engines says the same
       - name: install dependencies (lockfile, integrity-checked)
         run: npm ci --no-audit --no-fund
       - name: syntax check (all modules parse)
@@ -45,6 +45,15 @@ jobs:
       - name: unit tests (auth.js + store.js pure functions, node:test)
         run: npm test
       - name: two-way gate (npm run poc — exit 0 = gate held)
+        run: npm run poc
+      # The newest release runs in this same job on purpose: a matrix would rename
+      # the check, and branch protection requires it by its exact name.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: "26"
+      - name: unit tests on the newest release
+        run: npm test
+      - name: two-way gate on the newest release
         run: npm run poc
 
   detection-rules:

@@ -25,8 +25,10 @@ caveat (it only catches the assignment-carrying spelling, not an inline
 `return ok(store.getNote(...))` with no local variable). Against the
 official `@modelcontextprotocol/sdk` the ruleset produces **zero findings**,
 measured with a planted canary proving the scan actually reached the tree
-(semgrep silently skips `node_modules`, so an unverified `0` is not a
-result).
+(semgrep silently skips `node_modules` and `dist/`, so an unverified `0` is not
+a result). Last measured 2026-12-23 on the compiled output of 1.32.2, 348 files;
+`mcp-missing-object-authz-check` and `mcp-write-parent-from-client-argument`
+timed out on `types.js`, so that file is not covered by those two.
 
 Two rules were hardened in this release against false positives found in a
 9-repo audit:
@@ -41,3 +43,26 @@ Two rules were hardened in this release against false positives found in a
 Real-capture fixtures from the audit validate both hardenings: `xff-for-logging.js/.py`
 (SILENT), `wildcard-in-markup.js` (SILENT), and `xff-for-ratelimit.js/.py` (FIRE for
 the new S11 rule and its -py sibling).
+
+## What the S7 pattern rule reads in ORM code
+
+`mcp-unscoped-query-object-fetch` reports a lookup by id whose filter carries no
+tenant key:
+
+- `findOneBy`, `findOne({ where })`, `delete`, `softDelete` and Prisma
+  `findFirst({ where })` by id, every time. `findFirst` by slug too.
+- Prisma `update({ where: { id } })` and Drizzle `findFirst({ where: eq(t.id, id) })`
+  only when the id is a destructured argument of an enclosing function, or a
+  `params` / `body` / `query` / `args` / `input` field.
+
+It stays silent on an `update` or Drizzle read whose id first passes through a
+local variable (`const { id } = await params`) or arrives as a plain parameter
+(`getNote(id)`), and on Prisma `findUnique`.
+
+Measured on 2026-12-23 over ten public repositories that depend on an MCP SDK:
+647 findings before the Prisma `findFirst`, `update` and Drizzle shapes were
+added, 757 after. Most of the added ones are the plain `findFirst` by id. With
+every Drizzle `eq` read, the total was 1,085; with every Prisma `update` read as
+well, two of the repositories alone went from 43 to 281. The extra findings
+sampled were writes after an ownership check and loads of the caller's own
+organization or user.

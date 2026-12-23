@@ -12,7 +12,7 @@ fixed build.
 
 ```bash
 git clone https://github.com/WRG-11/mcp-objauthz-lab && cd mcp-objauthz-lab
-npm install && npm run poc    # Node.js 20 or newer
+npm install && npm run poc    # Node.js 22 or newer
 ```
 
 The PoC is an MCP client. It starts the server on your machine and sends the same
@@ -74,11 +74,11 @@ Walkthroughs with hints and answers are in [`docs/scenarios.md`](docs/scenarios.
 
 ## Quickstart (< 5 minutes)
 
-Requirements: Node.js 20 or later.
+Requirements: Node.js 22 or later.
 
 ```bash
 npm install
-npm test    # 92 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
+npm test    # 99 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
 npm run poc # 38-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```
@@ -131,10 +131,11 @@ MCP object-level authorization lab — two-way gate (13 scenarios + hardened bui
   Two-way gate: PASS (38/38 rows OK)
 ```
 
-The PoC is a real MCP client. It spawns the server over stdio, locally, with no
-network and no third party, and runs a two-way gate per scenario: in the `vuln`
-build the exploit succeeds; in the `fixed` build it is blocked and legitimate
-same-org access still works (no false positive).
+The PoC is a real MCP client. It spawns the server on your machine, over stdio
+and, for the HTTP scenarios (S10 and S11), over HTTP on `127.0.0.1`, with no third
+party. It runs a two-way gate per scenario: in the `vuln` build the exploit
+succeeds; in the `fixed` build it is blocked and legitimate same-org access still
+works (no false positive).
 
 `--json-output` writes the structured evidence contract used by the optional
 toolkit adapter. `--sarif-output` writes only observed vulnerability outcomes
@@ -157,19 +158,20 @@ rules that flag these patterns in your own MCP server source, not just this
 lab's. There is one per code shape above, with Python siblings where the
 JavaScript spelling cannot parse as Python, plus Go, Rust, Kotlin, Java, Ruby, PHP, C#,
 and Swift language packs. Five additional rules cover file paths, dynamic code
-execution, and outbound requests. Eleven of the object-authz rules run against Python as well as
-JavaScript/TypeScript, which matters because the reference MCP SDKs ship in both.
+execution, and outbound requests. Twelve of the twenty-one object-authz rules run against Python, in the
+same rule as JavaScript/TypeScript or as a `-py` sibling, which matters because the
+reference MCP SDKs ship in both.
 
 Measured against this lab's own source on 2026-10-28, the rules report a line in the
 handlers of 9 of the 13 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13). The other
 four have their fix written in the same handler behind a runtime toggle, which the
 rules deliberately read as present.
 An earlier count listed S1 as flagged; that finding was on `note_get`, a correctly
-authorized handler, and is fixed. The 45-rule revision measured on 2026-10-28
-produced zero findings against the official `@modelcontextprotocol/sdk`, with a
-planted canary proving the scan reached the tree. The five new rules require a
-new two-way scan before making the same claim. The per-scenario breakdown is in [`detection/README.md`](detection/README.md)
-and the measurement notes are in [`docs/detection-notes.md`](docs/detection-notes.md).
+authorized handler, and is fixed. Scanned on 2026-12-23, the rules produce zero
+findings on the compiled `@modelcontextprotocol/sdk` 1.32.2, with a planted canary
+proving the scan reached it; two rules timed out on its `types.js`. The
+per-scenario breakdown is in [`detection/README.md`](detection/README.md) and the
+measurement notes are in [`docs/detection-notes.md`](docs/detection-notes.md).
 
 Drop it into your own MCP server's CI as a GitHub Action. Findings upload to
 your repo's Security tab, so the calling workflow needs
@@ -302,8 +304,8 @@ This server is vulnerable by design. Do not deploy it on a reachable network or 
 it as a starting point for real code. Run it locally for learning only.
 
 Everything in it is synthetic. The orgs and users are made up, and so are their notes
-and tokens; there is no real target. The PoC never makes a network request. It only
-spawns the local server process over stdio.
+and tokens; there is no real target. The PoC talks only to the server processes it
+spawns: over stdio and, for S10 and S11, over HTTP on `127.0.0.1`.
 
 ## Contributing
 

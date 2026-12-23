@@ -39,7 +39,7 @@ Per surface, when it applies:
    persistence across a restart, state one tool can see that another wrote.
 8. Object-level authorization - servers that serve more than one tenant,
    user or project: does every tool that resolves an object by id check that
-   the caller may touch that object? See [Authorization axis](#authorization-axis).
+   the caller may touch that object? See [Authorization axis](#6-authorization-axis).
 
 ## When to use it
 
