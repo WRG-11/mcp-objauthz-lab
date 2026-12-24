@@ -45,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comparing an object's scope key with the caller's own argument (`args.org_id`,
   `req.body.orgId`) no longer counts as the check in
   `mcp-missing-object-authz-check` and both batch rules.
+- `mcp-batch-resolve-missing-per-item-scope-filter` (JavaScript) now asks for ids
+  that come from the caller, as its Python sibling already did, and the ternary form
+  of `mcp-wildcard-sentinel-scope-bypass` asks for a wide read in the wide branch. On
+  54 public repositories the two rules had 45 findings, all wrong; 2 are left.
+  `detection/README.md` lists what the narrower rules miss.
 
 ### Added
 
