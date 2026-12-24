@@ -116,3 +116,55 @@ async function vulnReadWrongKey({ token, id }) {
   // ruleid: mcp-missing-object-authz-check
   return ok(note);
 }
+
+// A comparison that only logs does not stop the write below it.
+async function vulnDeleteLogOnly({ token, id }) {
+  const session = resolveSession(store, token);
+  const note = store.getNote(id);
+  if (note.orgId !== session.orgId) {
+    console.warn("scope mismatch");
+  }
+  // ruleid: mcp-missing-object-authz-check
+  store.deleteNote(note.id);
+  return ok({ deleted: note.id });
+}
+
+async function fixedDeleteEarlyReturn({ token, id }) {
+  const session = resolveSession(store, token);
+  const note = store.getNote(id);
+  if (note.orgId !== session.orgId) {
+    console.warn("scope mismatch");
+    return fail("not found");
+  }
+  // ok: mcp-missing-object-authz-check
+  store.deleteNote(note.id);
+  return ok({ deleted: note.id });
+}
+
+async function fixedDeleteDenyHelper({ token, id }) {
+  const session = resolveSession(store, token);
+  const note = store.getNote(id);
+  if (note.orgId !== session.orgId) denyAccess(id);
+  // ok: mcp-missing-object-authz-check
+  store.deleteNote(note.id);
+  return ok({ deleted: note.id });
+}
+
+async function fixedBatchDeleteContinue({ token, ids }) {
+  const session = resolveSession(store, token);
+  for (const id of ids) {
+    const note = store.getNote(id);
+    if (note.orgId !== session.orgId) continue;
+    // ok: mcp-missing-object-authz-check
+    store.deleteNote(note.id);
+  }
+}
+
+async function fixedDeleteForbiddenHelper({ token, id }) {
+  const session = resolveSession(store, token);
+  const note = store.getNote(id);
+  if (note.orgId !== session.orgId) forbidden(id);
+  // ok: mcp-missing-object-authz-check
+  store.deleteNote(note.id);
+  return ok({ deleted: note.id });
+}

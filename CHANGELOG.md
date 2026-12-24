@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   server and `docs/configuration.md` accept only `fixed`.
 - The HTTP server collected a POST body of any size in memory. Bodies over 1 MiB
   now get `413`.
+- `mcp-missing-object-authz-check` treated any comparison of the two scope keys
+  as the check, including a branch that only logs. The branch now has to leave the
+  path or call a helper named for refusing.
 
 ### Added
 
