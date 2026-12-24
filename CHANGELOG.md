@@ -70,6 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entry path to the same object, and the transport's own preconditions.
 - `docs/scenarios.md` drafts a relationship-reassignment exercise: checked on
   create, unchecked on update. It has no toggle yet.
+- `docs/configuration.md` says where the transport boundary lies: what `stdio`
+  and the HTTP server each let a caller choose.
 
 ### Changed
 

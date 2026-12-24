@@ -40,3 +40,24 @@ Isolate one scenario (e.g. test only S2):
 ```bash
 LAB_S2=vuln LAB_S1=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed npm start
 ```
+
+## Transport and deployment boundary
+
+The default `src/server.js` uses local `stdio`; `src/http-server.js` listens on
+`127.0.0.1` unless `HOST` is set. S10 and S11 need an HTTP request header, so
+they cannot be exercised through the default `stdio` transport. The HTTP
+server is a teaching transport with no endpoint authentication and a shared
+MCP session. Treat its per-call synthetic token as lab input, not as a
+production authentication design.
+
+A local single-user `stdio` process may accept a caller-supplied `memberId`
+without creating a cross-user exploit, because there is only one local caller.
+If that process is wrapped in a multi-user HTTP service, the wrapper must bind
+the principal to each request and resolve `memberId` against that principal.
+Record the transport and sharing model before classifying an id argument as
+an authorization defect.
+
+The same split applies to a deployed server. A header such as a tenant id is
+caller-owned only if the caller can reach the listener directly or the proxy
+forwards it unchanged, and source code alone does not show either. Report that
+precondition with the finding.
