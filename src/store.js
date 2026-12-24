@@ -10,6 +10,8 @@
 /** @typedef {{ id: string, name: string }} Org */
 /** @typedef {{ id: string, orgId: string, name: string, role?: string }} User */
 /** @typedef {{ id: string, orgId: string, ownerId: string, title: string, body: string }} Note */
+/** @typedef {{ id: string, orgId: string, title: string, noteIds: string[] }} Collection */
+/** @typedef {{ id: string, orgId: string, provider: string, apiKey: string }} Integration */
 
 export function createStore() {
   /** @type {Map<string, Org>} */
@@ -64,6 +66,21 @@ export function createStore() {
     }],
   ]);
 
+  // S14: a collection groups notes of one org.
+  /** @type {Map<string, Collection>} */
+  const collections = new Map([
+    ["c_acme_1",   { id: "c_acme_1",   orgId: "org_acme",   title: "Acme board pack",    noteIds: ["n_acme_1"] }],
+    ["c_globex_1", { id: "c_globex_1", orgId: "org_globex", title: "Globex planning set", noteIds: ["n_globex_1"] }],
+  ]);
+
+  // S15: a connection to a model provider, with the key it calls it with. The
+  // values are made up and shaped like no real provider's keys.
+  /** @type {Map<string, Integration>} */
+  const integrations = new Map([
+    ["i_acme_1",   { id: "i_acme_1",   orgId: "org_acme",   provider: "example-llm", apiKey: "lab-not-a-real-key-acme" }],
+    ["i_globex_1", { id: "i_globex_1", orgId: "org_globex", provider: "example-llm", apiKey: "lab-not-a-real-key-globex" }],
+  ]);
+
   let seq = 100;
 
   // S11: per-client creation quota map
@@ -116,6 +133,30 @@ export function createStore() {
           (n.title.toLowerCase().includes(needle) ||
             n.body.toLowerCase().includes(needle)),
       );
+    },
+
+    // ── S14 surface ─────────────────────────────────────────────────────────
+    getCollection: (id) => collections.get(id),
+    updateCollection: (id, { title }) => {
+      const collection = collections.get(id);
+      collection.title = title;
+      return collection;
+    },
+    linkNote: (id, noteId) => {
+      const collection = collections.get(id);
+      if (!collection.noteIds.includes(noteId)) collection.noteIds.push(noteId);
+      return collection;
+    },
+    unlinkNote: (id, noteId) => {
+      const collection = collections.get(id);
+      collection.noteIds = collection.noteIds.filter((n) => n !== noteId);
+      return collection;
+    },
+
+    // ── S15 surface ─────────────────────────────────────────────────────────
+    getIntegration: (id) => integrations.get(id),
+    setIntegrationKey: (id, apiKey) => {
+      integrations.get(id).apiKey = apiKey;
     },
 
     // ── S11 surface ────────────────────────────────────────────────────────────

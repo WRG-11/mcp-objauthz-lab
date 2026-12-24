@@ -48,6 +48,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- S14, a key without the write scope still links and unlinks notes
+  (`collection_add_note`, `collection_remove_note`, `LAB_S14`), and S15, a read-only
+  key gets a stored provider key back in clear text (`integration_get`, `LAB_S15`).
+  Both follow patterns from published advisories. A session now carries `scopes`,
+  which `whoami` shows, and Alice has a second key, `alice-readonly-token`. The four
+  existing tokens hold every scope.
+- `mcp-tool-returns-stored-secret` (WARNING) for S15. S14 has no rule: the draft
+  reported only correct code on real servers.
+- The hunt checklist covers S14, S15 and the siblings a fix did not touch. S1 and S7
+  link to a published example each.
 - `mcp-unscoped-query-object-fetch` now reads four ORM shapes it missed: Prisma
   `findFirst` by id or by slug, Prisma `update` keyed on the id alone, and the
   Drizzle relational `findFirst` whose whole filter is one `eq` on the id. The

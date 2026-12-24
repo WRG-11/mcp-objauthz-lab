@@ -9,11 +9,11 @@ code, not just this lab's.
 ## What's here
 
 [`semgrep/mcp-object-authz.yml`](semgrep/mcp-object-authz.yml) — 21
-[Semgrep](https://semgrep.dev) rules covering the shapes from the thirteen lab
+[Semgrep](https://semgrep.dev) rules covering the shapes from the fifteen lab
 scenarios. Twelve of the twenty-two run against **Python as well as
 JavaScript/TypeScript**: three shared rules declare both, and nine `-py`
 siblings carry the shapes whose JavaScript spelling cannot parse as Python
-(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, for 51 rules across the `detection/semgrep/` directory. The table lists all of them:
+(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, and one rule covers a stored secret in a tool result, for 52 rules across the `detection/semgrep/` directory. The table lists all of them:
 
 | Rule id | Scenario(s) | Pattern |
 |---|---|---|
@@ -63,6 +63,7 @@ siblings carry the shapes whose JavaScript spelling cannot parse as Python
 | `mcp-authz-scope-from-request-header-swift` | S10 (Swift) | header read via `req.headers["X-Org-Id"]` / `.first` and used to select tenant scope; **WARNING** |
 | `mcp-wildcard-sentinel-scope-bypass-swift` | S4 (Swift) | `"*"`/`"all"` sentinel bypasses scope filtering with no role check; **hardened: requires authz bypass context** |
 | `mcp-unscoped-query-object-fetch-swift` | S7 (Swift) | `find(id)` / `query(\.id == id).first()` with no tenant key; **WARNING** |
+| `mcp-tool-returns-stored-secret` | S15 (JS/TS) | a tool result names a secret field and gives its value (`ok({ apiKey: row.apiKey })`). **WARNING**: returning the whole row (`ok(row)`) is missed, and a tool that shows a new key once is a false alarm unless its name says `create`, `generate`, `rotate`, `issue` or `mint` |
 | `mcp-client-path-file-read-js` | CWE-22 (JS/TS) | a caller-named path is resolved and read without a containing-directory check; WARNING, review the path's origin |
 | `mcp-client-id-path-write-py` | CWE-22 (Python) | a caller-named identifier reaches a filesystem write path; WARNING |
 | `mcp-dynamic-code-exec-py` | CWE-94 (Python) | a source-code variable reaches `exec` or `eval`; WARNING |
@@ -80,7 +81,7 @@ PascalCase/camelCase casing, `:=` short declarations) doesn't parse as
 JavaScript or Python, and a rule with an unparseable pattern silently stops
 matching in *every* language it declares.
 
-Three of the thirteen scenarios are covered (S1, S2, S7); the honest gap is S7
+Three of the fifteen scenarios are covered (S1, S2, S7); the honest gap is S7
 itself — Go's most common unscoped-fetch shape is a raw SQL string
 (`db.QueryRow("SELECT ... WHERE id = $1", id)`), and a tenant key's absence
 inside a string literal isn't something Semgrep can reliably see. The rule
@@ -214,8 +215,10 @@ are the same code gated by a runtime `LAB_MODE` toggle (`if (modes.s1 ===
 "fixed") requireOrgAccess(...)`), not two separate files. Running the
 ruleset against it, measured 2026-10-28 with semgrep 1.182.1 (a scenario
 counts when a rule reports a line inside the handler its toggle gates): **9
-of 13 scenarios flagged (S2, S4, S6, S7, S8, S9, S10, S11, S13). S1, S3, S5
-and S12 are missed.** S1 and S5 have their guard call behind the toggle; S3
+of the 13 there were then flagged (S2, S4, S6, S7, S8, S9, S10, S11, S13). S1, S3, S5
+and S12 are missed.** S14 and S15 were added on 2026-12-24, and a
+scan of the same source that day flags S15 as well: 10 of the 15 scenarios. S14 has
+no rule; see below. S1 and S5 have their guard call behind the toggle; S3
 and S12 have their per-item scope filter in the fixed branch of a toggle
 ternary, and the batch rule is silent when such a filter exists. Two earlier
 counts were wrong in opposite
@@ -277,6 +280,24 @@ S2/S4/S6 don't have this problem because their bug is about an
 those rules match the runtime toggle correctly. S3 and S12 do: their check
 is a filter, and the lab writes it in the fixed branch, so the batch rule
 reads it as present, the same decision as for S1 and S5.
+
+### S14 has no rule, S15 has a narrow one
+
+**S14.** A rule was drafted on 2026-12-24: report a tool that writes to the store
+without a scope check when a sibling registered next to it has one. On fixtures it
+found the bare form. It missed a sibling whose check sits in a wrapper
+(`scopedTool(...)`), a sibling in another file, and this lab's own toggle. In the
+tool-registering files of 54 public repositories (400 files scanned, 16 rule
+timeouts) it reported 5 tools, all in one file, and all 5 were wrong: each handler
+passed its permissions to a wrapper that checks them. The draft is therefore not part of
+the rule-set. Compare the siblings by
+hand; the [hunt checklist](../docs/hunt-checklist.md) has the step.
+
+**S15.** `mcp-tool-returns-stored-secret` reported nothing in the same files (400
+scanned, 1 timeout). Only two lines there give a secret field a value read from an
+object, and both are client options, so silence is right. With no finding to judge,
+the rule's precision on real code is unknown. Its two known limits are marked in
+[`tool-returns-stored-secret.js`](semgrep/fixtures/tool-returns-stored-secret.js).
 
 ### Checks that are there and do not work
 

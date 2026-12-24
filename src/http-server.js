@@ -42,6 +42,8 @@ const modes = {
   s11: fixed(process.env.LAB_S11) ? "fixed" : "vuln",
   s12: fixed(process.env.LAB_S12) ? "fixed" : "vuln",
   s13: fixed(process.env.LAB_S13) ? "fixed" : "vuln",
+  s14: fixed(process.env.LAB_S14) ? "fixed" : "vuln",
+  s15: fixed(process.env.LAB_S15) ? "fixed" : "vuln",
 };
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -94,6 +96,6 @@ const port = Number(process.env.PORT ?? 3010);
 const host = process.env.HOST ?? "127.0.0.1";
 httpServer.listen(port, host, () => {
   console.error(
-    `[mcp-objauthz-lab:http] up on ${host}:${port}  S10=${modes.s10}  S11=${modes.s11}  S12=${modes.s12}  S13=${modes.s13}  (S1..S9 default vuln unless LAB_S* set)`,
+    `[mcp-objauthz-lab:http] up on ${host}:${port}  S10=${modes.s10}  S11=${modes.s11}  S12=${modes.s12}  S13=${modes.s13}  S14=${modes.s14}  S15=${modes.s15}  (S1..S9 default vuln unless LAB_S* set)`,
   );
 });

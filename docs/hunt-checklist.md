@@ -54,6 +54,15 @@ but forgets to check *whether you may touch this object*":
   does not protect a separate batch.
 - [ ] A token claim treated as object permission (→ S13). Validate the token,
   then bind the requested object to the authenticated principal.
+- [ ] A key scope that some tools check and others do not (→ S14). List every
+  tool that changes an object, including those that only link, unlink or reorder,
+  and compare which of them check the scope of the key.
+- [ ] A secret returned with its record (→ S15). For each read tool, list the
+  fields it returns. A stored key or password should come back as "set", not as
+  its value.
+- [ ] The siblings a fix did not touch (→ S1). When a changelog or commit says an
+  authorization bug was fixed, read the neighbouring handlers that the commit left
+  alone.
 - [ ] Other ways in. Resources, prompts, REST, server actions, RPC, webhooks
   and jobs may reach the same object. Note which layer enforces the check.
 - [ ] Deployment preconditions. Record whether the service is local `stdio` or

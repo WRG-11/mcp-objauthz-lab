@@ -23,8 +23,12 @@ delete any org's note** by knowing or guessing its id.
 caller in one org delete another org's note. Which one, and what makes it
 different?
 
-> The server exposes eighteen tools in total; six of them belong to S3-S7 and
-> are vulnerable in their own default state. Run
+The same outlier in published software: [this advisory](https://github.com/OneUptime/oneuptime/security/advisories/GHSA-wc96-jm46-37hh)
+describes one endpoint without the ownership check its siblings have. An earlier
+fix had covered the siblings and missed it.
+
+> The server exposes twenty-four tools in total; the ones that belong to the
+> later scenarios are vulnerable in their own default state. Run
 > [`challenges/s1.md`](../challenges/s1.md)'s Setup command, which pins them to
 > `fixed`, or this scenario has more than one answer.
 
@@ -229,6 +233,9 @@ sequential id with the tenant column left out of the `WHERE`, letting any caller
 read another tenant's stored secrets. It is also the pattern this lab's own
 detection rule (`mcp-unscoped-query-object-fetch`) was written to catch, because
 a guard-call detector never sees it: there is no guard call to be missing.
+[Another published case](https://github.com/camwhi-te/jex/security/advisories/GHSA-9xwv-p7r5-5h5p) looked a
+server up by id alone in the free order path, while the paid path next to it
+bound the lookup to the user.
 
 **Challenge:** Alice (org Acme) wants to read a Globex note by its id through
 `note_get_by_query`, despite never being a Globex member. Why does it work?
@@ -418,9 +425,37 @@ presenting a scope claim of `org_globex`. See
 
 ---
 
+## Scenario S14 — Narrow key still writes
+
+**Tool:** `collection_add_note`, `collection_remove_note`  **Class:** CWE-862 — key scope not checked on a relationship write  **Toggle:** `LAB_S14`
+
+Alice has two keys. `alice-readonly-token` carries no `collections:write`, and
+`collection_update` refuses it. The two tools that link and unlink notes change
+the same collection but check only the organization. No tenant is crossed: the
+object is Alice's own, and the missing question is what the *key* may do.
+
+**Challenge:** With only `alice-readonly-token`, change Acme's collection
+`c_acme_1`. See [`challenges/s14.md`](../challenges/s14.md).
+
+---
+
+## Scenario S15 — Stored secret read back
+
+**Tool:** `integration_get`  **Class:** CWE-200 — a stored secret returned with the record  **Toggle:** `LAB_S15`
+
+`integration_get` shows a model-provider connection to anyone in the organization
+who may read integrations. The vulnerable build sends the stored provider key
+along with it, and over MCP that puts the key into the model's context. The fixed
+build returns `apiKeySet: true` to every role; the key can be replaced, never read.
+
+**Challenge:** With only `alice-readonly-token`, obtain the provider key of
+`i_acme_1`. See [`challenges/s15.md`](../challenges/s15.md).
+
+---
+
 ## Proposed exercise: relationship reassignment after a checked create
 
-This is a design draft, not one of the thirteen implemented toggles. A server
+This is a design draft, not one of the fifteen implemented toggles. A server
 may validate a related project when creating a task, then accept a new
 `projectId` in an update without resolving that project under the same tenant.
 Checking the task being edited protects the target task; it does not prove

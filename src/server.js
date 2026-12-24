@@ -16,6 +16,8 @@
 //   LAB_S11            — S11: note_create_limited trusts X-Forwarded-For for quota ("XFF quota bypass", HTTP-only)
 //   LAB_S12            — S12: note_batch_resolve batch endpoint without per-item tenant filter ("batch-BOLA")
 //   LAB_S13            — S13: note_get_by_token_scope trusts token's scope/aud claim ("JWT-scope confusion")
+//   LAB_S14            — S14: collection_add_note / _remove_note skip the key's scope ("narrow key still writes")
+//   LAB_S15            — S15: integration_get returns the stored provider key ("secret read-back")
 //
 // Each scenario is independent: set all to "fixed" to run the fully hardened server,
 // or mix vuln/fixed to isolate one scenario at a time.
@@ -58,6 +60,8 @@ const modes = {
   s11: fixed(process.env.LAB_S11) ? "fixed" : "vuln",
   s12: fixed(process.env.LAB_S12) ? "fixed" : "vuln",
   s13: fixed(process.env.LAB_S13) ? "fixed" : "vuln",
+  s14: fixed(process.env.LAB_S14) ? "fixed" : "vuln",
+  s15: fixed(process.env.LAB_S15) ? "fixed" : "vuln",
 };
 
 const server = new McpServer({
@@ -73,5 +77,5 @@ await server.connect(transport);
 
 // stderr only — never stdout (that is the protocol channel).
 console.error(
-  `[mcp-objauthz-lab] up  S1=${modes.s1}  S2=${modes.s2}  S3=${modes.s3}  S4=${modes.s4}  S5=${modes.s5}  S6=${modes.s6}  S7=${modes.s7}  S8=${modes.s8}  S9=${modes.s9}  S10=${modes.s10}  S11=${modes.s11}  S12=${modes.s12}  S13=${modes.s13} (HTTP-only)`,
+  `[mcp-objauthz-lab] up  S1=${modes.s1}  S2=${modes.s2}  S3=${modes.s3}  S4=${modes.s4}  S5=${modes.s5}  S6=${modes.s6}  S7=${modes.s7}  S8=${modes.s8}  S9=${modes.s9}  S10=${modes.s10}  S11=${modes.s11}  S12=${modes.s12}  S13=${modes.s13}  S14=${modes.s14}  S15=${modes.s15}  (S10 and S11 need HTTP)`,
 );
