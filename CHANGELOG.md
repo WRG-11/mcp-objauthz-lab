@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `SEVERITY.md` gives every finding type a default severity, including four
   object-level authorization rows, and `references/disclosure.md` maps each
   severity to a reporting channel for servers you do not maintain.
+- `detection/check-annotations.js` now also fails when a rule lacks a `ruleid:` or an
+  `ok:` marker, when a fixture file carries no marker, and when a marker names a
+  rule that does not exist.
 
 ### Changed
 
