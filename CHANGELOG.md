@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - S10's challenge called itself the only scenario that needs HTTP; S11 does too.
   The fix checks in S10, S11 and S13 now reuse the Setup command, changing one
   toggle.
+- The relationship-update rule reported a new id that had been proven through a
+  membership lookup (`where: { orgId, userId }` or a compound unique key), because
+  only a lookup by `id:` counted. The lookup still needs a tenant key and a refusal.
 
 ### Added
 

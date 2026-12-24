@@ -724,23 +724,32 @@ rules:
       - metavariable-regex:
           metavariable: $GUARD
           regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)[A-Z_].*$
-  # Or the row looked up by the new id together with a tenant key, and refused
-  # when it is missing.
+  # Or a row looked up by the new id (under any id column, or inside a
+  # compound unique key) together with a tenant key, and refused when missing.
   - pattern-not-inside:
       patterns:
       - pattern-either:
         - pattern: |
-            $ROW = await $STORE.$LOOKUP({ ..., id: $VALUE, $SCOPE: $OWN, ... });
+            $ROW = await $STORE.$LOOKUP({ ..., $FIELD: $VALUE, $SCOPE: $OWN, ... });
             ...
             if (!$ROW) $ELSE;
             ...
             $REPO.$UPDATE(...);
         - pattern: |
-            $ROW = await $STORE.$LOOKUP({ ..., where: { ..., id: $VALUE, $SCOPE: $OWN, ... }, ... });
+            $ROW = await $STORE.$LOOKUP({ ..., where: { ..., $FIELD: $VALUE, $SCOPE: $OWN, ... }, ... });
             ...
             if (!$ROW) $ELSE;
             ...
             $REPO.$UPDATE(...);
+        - pattern: |
+            $ROW = await $STORE.$LOOKUP({ ..., where: { ..., $COMPOUND: { ..., $FIELD: $VALUE, $SCOPE: $OWN, ... }, ... }, ... });
+            ...
+            if (!$ROW) $ELSE;
+            ...
+            $REPO.$UPDATE(...);
+      - metavariable-regex:
+          metavariable: $FIELD
+          regex: ^(id|\w+Id|\w+_id)$
       - metavariable-regex:
           metavariable: $SCOPE
           regex: (?i)^(workspace|project|organization|org|tenant|account|user|owner|team)_?id$
