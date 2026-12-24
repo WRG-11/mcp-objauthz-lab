@@ -24,7 +24,18 @@ but forgets to check *whether you may touch this object*":
   guessable or enumerable.
 - [ ] **Create/update accepting a foreign parent (→ S6).** `create(parent_id=…)`
   accepts a parent the caller is not a member of, injecting an object into
-  another tenant.
+  another tenant. Compare create, update, copy, move, and reassignment paths:
+  a parent checked on create may be assigned without a check on update.
+- [ ] **Foreign relationship points across a boundary.** When a write attaches
+  an assignee, project, task, or other related object, does the server resolve
+  that object under the authenticated tenant and confirm it belongs to the
+  target object's tenant? Checking that the related id merely exists is not
+  enough. Repeat the check for every changed relationship in a patch payload.
+- [ ] **Query keyed only by object id (→ S7).** A `findUnique`, `findOneBy`,
+  `findFirst`, `get`, `update`, or `delete` call may omit the tenant key. Trace
+  the caller's id to the query and check the same query's scope, or a later
+  object-level guard before the response or mutation. Include ORM `connect`
+  and relation updates in the trace.
 - [ ] **Resource URI segment trusted as scope (→ S8).** A `resources/read`
   handler binds a tenant/scope key straight from a URI template variable
   instead of the session — easy to miss because a review that only reads
@@ -35,6 +46,27 @@ but forgets to check *whether you may touch this object*":
   session — "an earlier tool already authorized this" is a client-side
   claim, not a server fact, and it is not fixed by making the value
   cryptographically signed if the redeeming tool never re-checks it.
+- [ ] **Request header as scope (→ S10).** On HTTP transports, trace tenant
+  headers and query parameters to a trusted identity or verified membership.
+  A reverse proxy is a security boundary only if direct access is blocked and
+  the proxy replaces, rather than forwards, client-supplied identity headers.
+- [ ] **Forwarded header as quota key (→ S11).** Check whether rate limits use
+  an authenticated user/client id or a client-controlled forwarded IP header.
+- [ ] **Batch resolution without per-item scope (→ S12).** For every id in a
+  batch, verify that the resolved object is authorized before returning or
+  mutating it. A scoped list endpoint does not protect an independent batch.
+- [ ] **Token claim treated as object permission (→ S13).** Validate token
+  signature, issuer, audience/resource, and expiry, then separately bind the
+  requested object to the authenticated principal. A `scope` or `aud` string
+  does not establish membership in the selected tenant.
+- [ ] **Every entry path.** Compare MCP tools, resources and prompts with REST,
+  server actions, RPC, GraphQL, webhooks, and background jobs that reach the
+  same object. Write down which layer enforces the common invariant.
+- [ ] **Transport and deployment preconditions.** Record whether the service
+  is local `stdio` or reachable over HTTP, which principal the transport
+  authenticates, and whether a development auth bypass can be deployed behind
+  an exposed listener. A missing session in a local single-user demo is a
+  deployment question, not by itself a cross-user exploit.
 
 The exploit primitive is always the same: authenticate as tenant **B**, call the
 suspect tool with an object or scope that belongs to tenant **A**, and see whether

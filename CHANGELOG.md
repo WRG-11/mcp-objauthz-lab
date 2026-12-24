@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mcp-update-related-object-without-scope-check`: an `update` that re-attaches a
   row to a `projectId`, `assigneeId`, `parentId` or similar taken from the caller,
   with no check of that id. Checking the row being edited does not cover it.
+- `docs/hunt-checklist.md` covers S7 and S10 to S13, relationship updates, every
+  entry path to the same object, and the transport's own preconditions.
 
 ### Changed
 
