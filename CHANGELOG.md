@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mcp-missing-object-authz-check` treated any comparison of the two scope keys
   as the check, including a branch that only logs. The branch now has to leave the
   path or call a helper named for refusing.
+- S10's challenge called itself the only scenario that needs HTTP; S11 does too.
+  The fix checks in S10, S11 and S13 now reuse the Setup command, changing one
+  toggle.
 
 ### Added
 
