@@ -64,3 +64,15 @@ async function createCommentSafe({ token, note_id, body }) {
   // ok: mcp-write-parent-from-client-argument
   return store.createComment({ noteId: note_id, authorId: session.userId, body });
 }
+
+// A realistic write can carry several foreign ids. Each related object is
+// resolved under the session's tenant before the create. The presence
+// of Id-suffixed fields alone must not trigger the S6 create rule.
+async function createTaskWithCheckedRelations({ token, projectId, assigneeId, sprintId }) {
+  const session = resolveSession(store, token);
+  requireProjectAccess(session, projectId);
+  requireMemberAccess(session, assigneeId);
+  requireSprintAccess(session, sprintId);
+  // ok: mcp-write-parent-from-client-argument
+  return store.createTask({ projectId, assigneeId, sprintId, ownerId: session.userId });
+}
