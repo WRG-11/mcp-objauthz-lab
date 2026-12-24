@@ -156,3 +156,13 @@ test("a rule with no fixture markers fails the check, a covered rule set passes"
   assert.equal(uncovered.status, 1);
   assert.match(uncovered.stderr, /fixture coverage: rule-unmarked: missing positive ruleid/);
 });
+
+test("one kind of marker does not stand in for the other", () => {
+  const only = (kind) => [{ file: "a.js", rule: "rule-x", kind, line: 1 }];
+  assert.deepEqual(validateCoverage(["rule-x"], only("ok"), ["a.js"]), [
+    "rule-x: missing positive ruleid annotation",
+  ]);
+  assert.deepEqual(validateCoverage(["rule-x"], only("ruleid"), ["a.js"]), [
+    "rule-x: missing negative ok annotation",
+  ]);
+});
