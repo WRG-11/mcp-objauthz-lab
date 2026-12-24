@@ -288,7 +288,7 @@ without a scope check when a sibling registered next to it has one. On fixtures 
 found the bare form. It missed a sibling whose check sits in a wrapper
 (`scopedTool(...)`), a sibling in another file, and this lab's own toggle. In the
 tool-registering files of 54 public repositories (400 files scanned, 16 rule
-timeouts) it reported 5 tools, all in one file, and all 5 were wrong: each handler
+timeouts) it reported 5 tools in one file. All 5 reports were wrong: each handler
 passed its permissions to a wrapper that checks them. The draft is therefore not part of
 the rule-set. Compare the siblings by
 hand; the [hunt checklist](../docs/hunt-checklist.md) has the step.

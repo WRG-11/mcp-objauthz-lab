@@ -17,8 +17,8 @@ Each scenario is controlled by an independent env var (all default to `"vuln"`):
 | `LAB_S11` | S11 — `note_create_limited` | `X-Forwarded-For` header as quota key (HTTP) | Quota keyed to session; header ignored |
 | `LAB_S12` | S12 — `note_batch_resolve` | Batch returns all resolved notes regardless of org | Each resolved note filtered to `session.orgId` |
 | `LAB_S13` | S13 — `note_get_by_token_scope` | Token's scope/aud claim trusted as scope | Scope claim ignored; session scope always used |
-| `LAB_S14` | S14 — `collection_add_note`, `collection_remove_note` | A key without `collections:write` still links and unlinks notes | `requireScope()` blocks it |
-| `LAB_S15` | S15 — `integration_get` | The stored provider key is returned in clear text | `apiKeySet: true` instead, for every role |
+| `LAB_S14` | S14: `collection_add_note`, `collection_remove_note` | A key without `collections:write` still links and unlinks notes | `requireScope()` blocks it |
+| `LAB_S15` | S15: `integration_get` | The stored provider key is returned in clear text | `apiKeySet: true` instead, for every role |
 
 The HTTP server (`src/http-server.js`, used by S10 and S11) also reads:
 

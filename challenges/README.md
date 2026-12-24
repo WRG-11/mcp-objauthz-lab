@@ -18,8 +18,8 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 | S11 | [s11.md](s11.md) | X-Forwarded-For quota bypass — a trusted request header for rate limiting (HTTP transport) | Intermediate |
 | S12 | [s12.md](s12.md) | Batch/bulk endpoint BOLA — multi-object endpoint without per-item tenant filter | Intermediate |
 | S13 | [s13.md](s13.md) | JWT/token scope confusion — token's scope/aud claim vs actual permissions mismatch | Intermediate |
-| S14 | [s14.md](s14.md) | Narrow key still writes — a relationship write that skips the key's scope | Intermediate |
-| S15 | [s15.md](s15.md) | Stored secret read back — one field too many in a permitted read | Beginner–Intermediate |
+| S14 | [s14.md](s14.md) | Narrow key still writes: a relationship write that skips the key's scope | Intermediate |
+| S15 | [s15.md](s15.md) | Stored secret read back: one field too many in a permitted read | Beginner–Intermediate |
 
 ## Ground rules
 

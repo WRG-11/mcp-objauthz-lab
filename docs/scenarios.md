@@ -427,7 +427,7 @@ presenting a scope claim of `org_globex`. See
 
 ## Scenario S14 — Narrow key still writes
 
-**Tool:** `collection_add_note`, `collection_remove_note`  **Class:** CWE-862 — key scope not checked on a relationship write  **Toggle:** `LAB_S14`
+**Tool:** `collection_add_note`, `collection_remove_note`  **Class:** CWE-862, key scope not checked on a relationship write  **Toggle:** `LAB_S14`
 
 Alice has two keys. `alice-readonly-token` carries no `collections:write`, and
 `collection_update` refuses it. The two tools that link and unlink notes change
@@ -441,7 +441,7 @@ object is Alice's own, and the missing question is what the *key* may do.
 
 ## Scenario S15 — Stored secret read back
 
-**Tool:** `integration_get`  **Class:** CWE-200 — a stored secret returned with the record  **Toggle:** `LAB_S15`
+**Tool:** `integration_get`  **Class:** CWE-200, a stored secret returned with the record  **Toggle:** `LAB_S15`
 
 `integration_get` shows a model-provider connection to anyone in the organization
 who may read integrations. The vulnerable build sends the stored provider key

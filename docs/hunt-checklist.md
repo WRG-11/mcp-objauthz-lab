@@ -55,8 +55,8 @@ but forgets to check *whether you may touch this object*":
 - [ ] A token claim treated as object permission (→ S13). Validate the token,
   then bind the requested object to the authenticated principal.
 - [ ] A key scope that some tools check and others do not (→ S14). List every
-  tool that changes an object, including those that only link, unlink or reorder,
-  and compare which of them check the scope of the key.
+  tool that changes an object, and count linking and reordering as a change. Then
+  compare which of them check the scope of the key.
 - [ ] A secret returned with its record (→ S15). For each read tool, list the
   fields it returns. A stored key or password should come back as "set", not as
   its value.
