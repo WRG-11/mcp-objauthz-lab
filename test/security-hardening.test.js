@@ -112,3 +112,28 @@ test("only the literal value fixed enables a fix on the HTTP transport, as on st
     assert.match(line, /S10=vuln\s+S11=vuln\s+S12=fixed\s+S13=vuln/);
   });
 });
+
+test("HTTP transport refuses a request body over 1 MiB and keeps serving", async () => {
+  const limit = 1024 * 1024;
+  // A valid initialize request padded to an exact size: only a complete read gets 200.
+  const body = (bytes) => {
+    const message = (pad) =>
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: pad, version: "1" } },
+      });
+    return message("a".repeat(bytes - message("").length));
+  };
+  await withHttpServer(31114, fixedEnv, async () => {
+    const send = (payload) =>
+      fetch("http://127.0.0.1:31114/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: payload,
+      });
+    assert.equal((await send(body(limit + 1))).status, 413);
+    assert.equal((await send(body(limit))).status, 200);
+  });
+});

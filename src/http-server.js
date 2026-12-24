@@ -58,11 +58,21 @@ const transport = new StreamableHTTPServerTransport({
 });
 await server.connect(transport);
 
+const MAX_BODY_BYTES = 1024 * 1024;
+const TOO_LARGE = Symbol("body too large");
+
+// Reads the whole request but keeps at most MAX_BODY_BYTES of it in memory.
 const readBody = (req) =>
   new Promise((resolve) => {
-    let raw = "";
-    req.on("data", (c) => (raw += c));
+    const chunks = [];
+    let bytes = 0;
+    req.on("data", (c) => {
+      bytes += c.length;
+      if (bytes <= MAX_BODY_BYTES) chunks.push(c);
+    });
     req.on("end", () => {
+      if (bytes > MAX_BODY_BYTES) return resolve(TOO_LARGE);
+      const raw = Buffer.concat(chunks).toString("utf8");
       try {
         resolve(raw ? JSON.parse(raw) : undefined);
       } catch {
@@ -73,6 +83,10 @@ const readBody = (req) =>
 
 const httpServer = createServer(async (req, res) => {
   const body = req.method === "POST" ? await readBody(req) : undefined;
+  if (body === TOO_LARGE) {
+    res.writeHead(413, { "content-type": "text/plain" }).end("request body too large");
+    return;
+  }
   await transport.handleRequest(req, res, body);
 });
 
