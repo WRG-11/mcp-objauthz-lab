@@ -68,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with no check of that id. Checking the row being edited does not cover it.
 - `docs/hunt-checklist.md` covers S7 and S10 to S13, relationship updates, every
   entry path to the same object, and the transport's own preconditions.
+- `docs/scenarios.md` drafts a relationship-reassignment exercise: checked on
+  create, unchecked on update. It has no toggle yet.
 
 ### Changed
 

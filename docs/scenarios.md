@@ -415,3 +415,40 @@ from the resolved session.
 **Challenge:** You are Alice (`alice-token`, org Acme). Read Globex's notes by
 presenting a scope claim of `org_globex`. See
 [`challenges/s13.md`](../challenges/s13.md).
+
+---
+
+## Proposed exercise — relationship reassignment after a checked create
+
+This is a design draft, not one of the thirteen implemented toggles. A server
+may validate a related project when creating a task, then accept a new
+`projectId` in an update without resolving that project under the same tenant.
+Checking the task being edited protects the target task; it does not prove
+that the new project or assignee belongs to the task's tenant.
+
+```javascript
+// Checked create: the relation is resolved under the session tenant.
+const project = await projects.findOneBy({ id: input.projectId, orgId: session.orgId });
+if (!project) throw new Error("project unavailable");
+await tasks.create({ data: { projectId: project.id, orgId: session.orgId } });
+
+// Vulnerable update: only the target task is checked.
+const task = await tasks.findOneBy({ id: input.taskId, orgId: session.orgId });
+if (!task) throw new Error("task unavailable");
+await tasks.update({ where: { id: task.id }, data: { projectId: input.projectId } });
+
+// Fixed update: validate the *new* relation under the target task's tenant.
+const newProject = await projects.findOneBy({ id: input.projectId, orgId: task.orgId });
+if (!newProject) throw new Error("project unavailable");
+await tasks.update({ where: { id: task.id }, data: { projectId: newProject.id } });
+```
+
+For a two-way gate, use two tenants and one task in the caller's tenant.
+Assign a project in the same tenant (must succeed), then a project in the
+other tenant (must fail). Repeat the checks on the MCP tool and on any REST,
+server-action, RPC, or batch path that writes the same relationship.
+`mcp-update-related-object-without-scope-check` reports the direct form. Test
+`data: { ...patch }` separately: the rule does not read which keys a spread
+patch contains. An assignee, sprint, or owner change needs its own
+related-object check; checking that a project exists or is active is not a
+tenant check.
