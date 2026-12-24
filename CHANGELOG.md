@@ -81,6 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `org_id`/`user_id` names stay with the S2 rules. A `nosemgrep` comment or a
   SARIF filter that names the S2 id for a `scope`/`aud` finding needs the new
   id. `CITATION.cff` follows: twelve rules target Python, counted by id.
+- `mcp-missing-object-authz-check` is now `WARNING`, not `ERROR`, and its message
+  no longer says the id is client-supplied: the pattern cannot show that.
 
 ### Fixed
 

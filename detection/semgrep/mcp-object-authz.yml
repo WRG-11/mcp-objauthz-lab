@@ -4,9 +4,8 @@ rules:
   - javascript
   - typescript
   - python
-  severity: ERROR
-  message: "An object resolved from storage by a client-supplied id reaches a mutation or response without an authorization/ownership check in between. This is the MCP object-level authorization pattern\
-    \ (BOLA/IDOR, CWE-639/862) \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s1--missing-org-scope-check-the-original\n"
+  severity: WARNING
+  message: "An object read from storage by id reaches a mutation or response with no recognized authorization or ownership check in between. The pattern does not show that the id came from the client or that no helper or middleware check exists elsewhere; confirm both before calling it an object-level authorization bug (BOLA/IDOR, CWE-639/862). See https://github.com/WRG-11/mcp-objauthz-lab#scenario-s1--missing-org-scope-check-the-original\n"
   patterns:
   - pattern-either:
     - patterns:
