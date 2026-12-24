@@ -185,6 +185,8 @@ The action installs semgrep, runs this same rule-set producing SARIF,
 uploads it to your repo's Security tab (set `upload-sarif: false` to skip),
 then fails the job if any finding is present. See
 [`action.yml`](../action.yml) at the repo root.
+The `path` input must name an existing file or directory inside the calling
+workflow's `GITHUB_WORKSPACE`.
 
 ## Honest results — this is not a magic bullet
 

@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   semgrep skips it, and the skipped tree reports a clean `0`.
 - `CONTRIBUTING.md` installs the semgrep version CI pins and runs the
   fixture-annotation check that CI runs.
+- The GitHub Action passed its `path` input straight to semgrep, so a value such
+  as `--config=...` was read as an option and `../` or a symlink could leave the
+  checkout. The path now has to exist inside `GITHUB_WORKSPACE`.
 
 ### Added
 
