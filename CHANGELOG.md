@@ -47,8 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `mcp-missing-object-authz-check` and both batch rules.
 - `mcp-batch-resolve-missing-per-item-scope-filter` (JavaScript) now asks for ids
   that come from the caller, as its Python sibling already did, and the ternary form
-  of `mcp-wildcard-sentinel-scope-bypass` asks for a wide read in the wide branch. On
-  54 public repositories the two rules had 45 findings, all wrong; 2 are left.
+  of `mcp-wildcard-sentinel-scope-bypass` asks for a wide read in the wide branch, or
+  for an empty filter against one that carries the parameter. On 54 public
+  repositories the two rules had 45 findings, all wrong; 2 are left.
   `detection/README.md` lists what the narrower rules miss.
 
 ### Added
