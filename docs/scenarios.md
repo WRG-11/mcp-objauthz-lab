@@ -418,7 +418,7 @@ presenting a scope claim of `org_globex`. See
 
 ---
 
-## Proposed exercise — relationship reassignment after a checked create
+## Proposed exercise: relationship reassignment after a checked create
 
 This is a design draft, not one of the thirteen implemented toggles. A server
 may validate a related project when creating a task, then accept a new
@@ -445,10 +445,9 @@ await tasks.update({ where: { id: task.id }, data: { projectId: newProject.id } 
 
 For a two-way gate, use two tenants and one task in the caller's tenant.
 Assign a project in the same tenant (must succeed), then a project in the
-other tenant (must fail). Repeat the checks on the MCP tool and on any REST,
-server-action, RPC, or batch path that writes the same relationship.
+other tenant (must fail). Repeat the checks on the MCP tool and on every other
+path that writes the same relationship, such as a REST route or a batch job.
 `mcp-update-related-object-without-scope-check` reports the direct form. Test
 `data: { ...patch }` separately: the rule does not read which keys a spread
-patch contains. An assignee, sprint, or owner change needs its own
-related-object check; checking that a project exists or is active is not a
-tenant check.
+patch contains. Each other relationship (assignee, owner) needs a check of its
+own. That a project exists or is active says nothing about its tenant.
