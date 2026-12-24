@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The GitHub Action passed its `path` input straight to semgrep, so a value such
   as `--config=...` was read as an option and `../` or a symlink could leave the
   checkout. The path now has to exist inside `GITHUB_WORKSPACE`.
+- The HTTP server also read `LAB_S*=1` and `=true` as fixed, while the stdio
+  server and `docs/configuration.md` accept only `fixed`.
 
 ### Added
 

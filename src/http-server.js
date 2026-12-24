@@ -26,7 +26,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { createStore } from "./store.js";
 import { registerTools } from "./tools.js";
 
-const fixed = (v) => v === "fixed" || v === "1" || v === "true";
+const fixed = (v) => v === "fixed";
 
 const modes = {
   s1: fixed(process.env.LAB_S1 ?? process.env.LAB_MODE) ? "fixed" : "vuln",
