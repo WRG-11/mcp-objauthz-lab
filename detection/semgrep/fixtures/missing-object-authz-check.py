@@ -112,3 +112,14 @@ async def fixed_delete_abort(store, token, note_id):
     # ok: mcp-missing-object-authz-check
     store.delete_note(note.id)
     return ok({"deleted": note.id})
+
+
+# VULN: the refusing comparison is with the caller's own argument, so any
+# caller who names the victim's org passes it.
+async def vuln_delete_caller_named_org(store, args):
+    note = store.get_note(args.note_id)
+    if note.org_id != args.org_id:
+        raise NotFound(args.note_id)
+    # ruleid: mcp-missing-object-authz-check
+    store.delete_note(note.id)
+    return ok({"deleted": note.id})

@@ -66,3 +66,10 @@ async function batchResolveWrongKey({ ids, session }) {
   const notes = ids.map(id => store.getNote(id));
   return notes.filter(n => n.orgId === session.userId);
 }
+
+// VULN: the org it filters by is the caller's own argument.
+async function batchResolveCallerNamedOrg({ ids, args }) {
+  // ruleid: mcp-batch-resolve-missing-per-item-scope-filter
+  const notes = ids.map(id => store.getNote(id));
+  return notes.filter(n => n.orgId === args.orgId);
+}

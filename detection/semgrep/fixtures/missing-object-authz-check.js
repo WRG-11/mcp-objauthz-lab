@@ -168,3 +168,13 @@ async function fixedDeleteForbiddenHelper({ token, id }) {
   store.deleteNote(note.id);
   return ok({ deleted: note.id });
 }
+
+// VULN: the refusing comparison is with the caller's own argument, so any
+// caller who names the victim's org passes it.
+async function vulnDeleteCallerNamedOrg(args) {
+  const note = store.getNote(args.noteId);
+  if (args.orgId !== note.orgId) throw new Error("not found");
+  // ruleid: mcp-missing-object-authz-check
+  store.deleteNote(note.id);
+  return ok({ deleted: note.id });
+}

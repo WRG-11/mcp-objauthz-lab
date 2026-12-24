@@ -35,6 +35,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The relationship-update rule reported a new id that had been proven through a
   membership lookup (`where: { orgId, userId }` or a compound unique key), because
   only a lookup by `id:` counted. The lookup still needs a tenant key and a refusal.
+- `mcp-wildcard-sentinel-scope-bypass` reported the fixed S4 handler when its role
+  check sat inside the wildcard branch. Reports of whole `if` statements, added on
+  2026-11-06, introduced this. A check ahead of the wide read now counts; one after
+  the read, or under a further `if`, does not.
+- `mcp-batch-resolve-missing-per-item-scope-filter-py` went silent on any later
+  filter, including `if n is not None`. The filter now has to compare the same key
+  on the item and on the caller's side.
+- Comparing an object's scope key with the caller's own argument (`args.org_id`,
+  `req.body.orgId`) no longer counts as the check in
+  `mcp-missing-object-authz-check` and both batch rules.
 
 ### Added
 

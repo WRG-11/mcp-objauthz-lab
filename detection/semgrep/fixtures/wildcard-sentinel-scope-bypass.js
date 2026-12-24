@@ -123,3 +123,47 @@ function exportFields(format) {
   // ok: mcp-wildcard-sentinel-scope-bypass
   return format === "*" ? exporter.listAllFields() : exporter.defaultFields();
 }
+
+// OK: only the wildcard needs the role check, so it sits inside the branch.
+async function fixedExportCheckedInBranch({ token, orgId }) {
+  const session = resolveSession(store, token);
+  // ok: mcp-wildcard-sentinel-scope-bypass
+  if (orgId === "*" || orgId === "all") {
+    requireAdminRole(session);
+    return ok(store.listAllNotes());
+  }
+  return ok(store.listNotesByOrg(session.orgId));
+}
+
+// VULN: the check runs after the rows were already sent out.
+async function vulnExportCheckedAfterRead({ token, orgId }) {
+  const session = resolveSession(store, token);
+  // ruleid: mcp-wildcard-sentinel-scope-bypass
+  if (orgId === "*") {
+    send(store.listAllNotes());
+    requireAdminRole(session);
+  }
+  return ok(store.listNotesByOrg(session.orgId));
+}
+
+// VULN: a call that is not a role check does not gate the wildcard.
+async function vulnExportOtherCallInBranch({ token, orgId }) {
+  const session = resolveSession(store, token);
+  // ruleid: mcp-wildcard-sentinel-scope-bypass
+  if (orgId === "*") {
+    recordExport(session);
+    return ok(store.listAllNotes());
+  }
+  return ok(store.listNotesByOrg(session.orgId));
+}
+
+// OK: another spelling of the role check, inside the branch.
+async function fixedExportCheckAdminInBranch({ token, orgId }) {
+  const session = resolveSession(store, token);
+  // ok: mcp-wildcard-sentinel-scope-bypass
+  if (orgId === "*") {
+    checkAdminRole(session);
+    return ok(store.listAllNotes());
+  }
+  return ok(store.listNotesByOrg(session.orgId));
+}

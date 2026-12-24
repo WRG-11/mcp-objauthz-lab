@@ -44,6 +44,22 @@ Real-capture fixtures from the audit validate both hardenings: `xff-for-logging.
 (SILENT), `wildcard-in-markup.js` (SILENT), and `xff-for-ratelimit.js/.py` (FIRE for
 the new S11 rule and its -py sibling).
 
+## Tried and not shipped: a dictionary read by a caller's id
+
+The rules read method calls (`store.get_note(id)`), so a server that keeps its
+state in a module-level dictionary and returns `SESSIONS[session_id]` is not
+reported. A Python rule for that shape was drafted on 2026-12-24: inside a tool
+or route handler, `X[id]`, `X.get(id)` or `X.pop(id)` where `id` is a parameter,
+with no comparison against an owner or tenant and no check call on the id.
+
+It was run over the Python files with such a handler in 54 public repositories
+that contain an MCP server (182 files in 14 of them). It reported 3 lines and
+all 3 were wrong: one demo inventory with no tenants, and two reads of a local
+dictionary the handler had just fetched. A rule that is wrong more often than
+right gets switched off, so it is not part of the rule-set. The sample is small,
+and it held no true case, so this says nothing about how many real bugs the
+rule would find. Look for the shape by hand.
+
 ## What the S7 pattern rule reads in ORM code
 
 `mcp-unscoped-query-object-fetch` reports a lookup by id whose filter carries no

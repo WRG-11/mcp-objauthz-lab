@@ -115,3 +115,54 @@ async def vuln_export_all(store, token, tenant):
     if tenant == "all":
         return ok(store.list_all_notes())
     return ok(store.list_notes_by_org(session.org_id))
+
+
+async def fixed_export_checked_in_branch(store, token, org_id):
+    """Only the wildcard needs the role check, so it may sit inside the branch."""
+    session = resolve_session(store, token)
+    # ok: mcp-wildcard-sentinel-scope-bypass
+    if org_id == "*" or org_id == "all":
+        require_admin_role(session)
+        return ok(store.list_all_notes())
+    return ok(store.list_notes_by_org(session.org_id))
+
+
+async def fixed_export_checked_in_branch_bare_call(token, org_id):
+    session = resolve_session(token)
+    # ok: mcp-wildcard-sentinel-scope-bypass
+    if org_id == "*":
+        assert_admin_role(session)
+        rows = list_all(limit=50)
+        return ok(rows)
+    return ok(list_notes_by_org(session.org_id))
+
+
+async def vuln_export_checked_after_read(store, token, org_id):
+    """The check runs after the rows were already sent out."""
+    session = resolve_session(store, token)
+    # ruleid: mcp-wildcard-sentinel-scope-bypass
+    if org_id == "*":
+        send(store.list_all_notes())
+        require_admin_role(session)
+    return ok(store.list_notes_by_org(session.org_id))
+
+
+async def vuln_export_other_call_in_branch(store, token, org_id):
+    """A call that is not a role check does not gate the wildcard."""
+    session = resolve_session(store, token)
+    # ruleid: mcp-wildcard-sentinel-scope-bypass
+    if org_id == "*":
+        record_export(session)
+        return ok(store.list_all_notes())
+    return ok(store.list_notes_by_org(session.org_id))
+
+
+async def vuln_export_checked_on_one_path(store, token, org_id, dry_run):
+    """The check is skipped whenever dry_run is false."""
+    session = resolve_session(store, token)
+    # ruleid: mcp-wildcard-sentinel-scope-bypass
+    if org_id == "*":
+        if dry_run:
+            require_admin_role(session)
+        return ok(store.list_all_notes())
+    return ok(store.list_notes_by_org(session.org_id))

@@ -368,6 +368,10 @@ rules:
       - metavariable-regex:
           metavariable: $THEN
           regex: (?s).*(\b(throw|raise|return|continue)\b|\b(deny|forbid|abort|unavailable)\w*\s*\()
+      # Comparing with the caller's own `args.orgId` refuses nobody.
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
   metadata:
     cwe:
     - CWE-639
@@ -476,6 +480,22 @@ rules:
   - pattern-not-inside: 'assert_admin_role(...);
 
       ...'
+  # The role check may also sit inside the branch, before the wide read: only
+  # the wildcard needs it. A check that runs after the read still fires, and so
+  # does one that sits under a further `if` (`...` also looks into nested
+  # blocks, so that form is excluded by hand).
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            if ($COND) { ... $CHECK(...); ... <... $STORE.$METHOD(...) ...>; ... }
+        - pattern: |
+            if ($COND) { ... $CHECK(...); ... <... $METHOD(...) ...>; ... }
+      - pattern-not: |
+          if ($COND) { ... if (...) { ... $CHECK(...); ... } ... }
+      - metavariable-regex:
+          metavariable: $CHECK
+          regex: ^(require|check|assert)(AdminRole|_admin_role)$
   metadata:
     cwe:
     - CWE-639
@@ -503,16 +523,23 @@ rules:
   # needed the read to be exactly `x = ids.map(...)`, so `ids.map(...)
   # .filter(Boolean)` fired even with the scope filter after it, and any later
   # `.filter(...)`, such as one dropping missing ids, silenced it.
-  - pattern-not-inside: |
-      $RESOLVED = <... $IDS.map($F => $STORE.$METHOD($F)) ...>;
-      ...
-      $RESOLVED.filter($N => $N.$K === $S.$K);
-  - pattern-not-inside: |
-      $RESOLVED = <... $IDS.map($F => $STORE.$METHOD($F)) ...>;
-      ...
-      $RESOLVED.filter($N => $N.$K == $S.$K);
-  - pattern-not-inside: $IDS.map($F => $STORE.$METHOD($F)).filter($N => $N.$K === $S.$K)
-  - pattern-not-inside: $IDS.map($F => $STORE.$METHOD($F)).filter($N => $N.$K == $S.$K)
+  # `args.orgId` is the caller's own word, so comparing with it is not the check.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $RESOLVED = <... $IDS.map($F => $STORE.$METHOD($F)) ...>;
+            ...
+            $RESOLVED.filter($N => $N.$K === $S.$K);
+        - pattern: $IDS.map($F => $STORE.$METHOD($F)).filter($N => $N.$K === $S.$K)
+        - pattern: |
+            $RESOLVED = <... $IDS.map($F => $STORE.$METHOD($F)) ...>;
+            ...
+            $RESOLVED.filter($N => $N.$K == $S.$K);
+        - pattern: $IDS.map($F => $STORE.$METHOD($F)).filter($N => $N.$K == $S.$K)
+      - metavariable-regex:
+          metavariable: $S
+          regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
   metadata:
     cwe:
     - CWE-862
@@ -803,13 +830,69 @@ rules:
   - metavariable-regex:
       metavariable: $CALL
       regex: ^[^(]*\.
-  # A per-item scope filter after the batch fetch: assigned then filtered,
-  # or filtered in an enclosing comprehension.
-  - pattern-not-inside: |
-      $RESOLVED = [$X for $Y in $Z]
-      ...
-      [$N for $N in $RESOLVED if ...]
-  - pattern-not-inside: '[$N for $N in [$X for $Y in $Z] if ...]'
+  # Silent only when a later filter compares the same key on the item and on
+  # the caller's side (`n.org_id == session.org_id`), assigned first or in an
+  # enclosing comprehension. The earlier version accepted any later filter, so
+  # one that only drops missing rows (`if n is not None`) hid the bug. A key
+  # read from the call's own arguments is not the caller's scope.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $N.$K == $S.$K ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $N.$K == $S.$K ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $S.$K == $N.$K ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $S.$K == $N.$K ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $N[$Q] == $S[$Q] ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $N[$Q] == $S[$Q] ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $S[$Q] == $N[$Q] ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $S[$Q] == $N[$Q] ...>]
+        # Dict rows compared with a session attribute of the same name.
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $N["$K"] == $S.$K ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $S.$K == $N["$K"] ...>]
+      - metavariable-regex:
+          metavariable: $S
+          regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
+  # The same filter with the session's key read into a local first.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $V = $S.$K
+            ...
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $N.$K == $V ...>]
+        - pattern: |
+            $V = $S.$K
+            ...
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $V == $N.$K ...>]
+      - metavariable-regex:
+          metavariable: $S
+          regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
   metadata:
     cwe:
     - CWE-862
