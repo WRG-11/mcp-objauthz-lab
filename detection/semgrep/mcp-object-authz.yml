@@ -453,15 +453,18 @@ rules:
       - metavariable-regex:
           metavariable: $PARAM
           regex: (?i).*(scope|org|tenant|project|team|workspace|account|user|owner|group|realm|namespace).*
-      # A ternary whose wide branch is a string literal picks a label or a CSS
-      # class, it widens nothing. Real-capture FP: a UI filter button rendered
-      # with `scope === 'all' ? 'active' : ''` (wildcard-in-markup.js).
+      # The wide branch must hold a wide read, the same call the `if` form asks
+      # for. A ternary that picks a label, a default or a shorter list widens
+      # nothing.
       - metavariable-pattern:
           metavariable: $WIDE
           patterns:
-          - pattern: $X
-          - pattern-not: "'...'"
-          - pattern-not: '"..."'
+          - pattern-either:
+            - pattern: <... $STORE.$METHOD(...) ...>
+            - pattern: <... $METHOD(...) ...>
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: (?i)^(listAll|getAll|findAll|selectAll|list_all|get_all|find_all|select_all|all$)
   - pattern-not-inside: 'requireAdminRole(...);
 
       ...'
@@ -512,6 +515,47 @@ rules:
     \ list() tool is often correctly scoped while its batch-get sibling skips the per-object check \u2014 the \"list->get asymmetry\" pattern. CWE-862 \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s3--listget-asymmetry\n"
   patterns:
   - pattern: $IDS.map($F => $STORE.$METHOD($F))
+  # The ids come from the caller: a parameter of the function, or a field of
+  # one. Ids that the server holds or derived itself (a constant list, the
+  # rows of an earlier query) are not this case. The Python sibling asks the
+  # same.
+  - pattern-either:
+    - pattern-inside: |
+        function $FUNC(..., $IDS, ...) { ... }
+    - pattern-inside: |
+        function (..., $IDS, ...) { ... }
+    - pattern-inside: |
+        function $FUNC(..., {..., $IDS, ...}, ...) { ... }
+    - pattern-inside: |
+        function $FUNC(..., {..., $IDS, ...}: $T, ...) { ... }
+    - pattern-inside: |
+        (..., {..., $IDS, ...}: $T, ...) => { ... }
+    - pattern-inside: |
+        (..., {..., $KEY: $IDS, ...}, ...) => { ... }
+    - pattern-inside: |
+        (..., {..., $IDS = $DEFAULT, ...}, ...) => { ... }
+    - patterns:
+      - pattern-inside: |
+          function (..., $P, ...) { ... }
+      - pattern-either:
+        - pattern: $P.$FIELD.map(...)
+        - pattern: $P.$A.$FIELD.map(...)
+        - pattern: $P.$A.$B.$FIELD.map(...)
+        - pattern-inside: |
+            const $IDS = $P.$FIELD;
+            ...
+        - pattern-inside: |
+            const {..., $IDS, ...} = $P;
+            ...
+        - pattern-inside: |
+            const {..., $IDS, ...} = $P.$A;
+            ...
+        - pattern-inside: |
+            const {..., $IDS, ...} = $P.$A.$B;
+            ...
+        - pattern-inside: |
+            const {..., $IDS, ...} = $SCHEMA.parse(<... $P ...>);
+            ...
   - metavariable-regex:
       metavariable: $METHOD
       regex: (?i)^(get|find)[A-Za-z0-9_]+$

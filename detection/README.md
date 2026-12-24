@@ -19,8 +19,8 @@ siblings carry the shapes whose JavaScript spelling cannot parse as Python
 |---|---|---|
 | `mcp-missing-object-authz-check` | S1 | object resolved by id, mutated/returned with no `require*Access`/`check*Access`/`assert*Owner` call in between. WARNING: the pattern does not show that the id is the caller's or that no check exists elsewhere |
 | `mcp-client-supplied-scope-overrides-session` | S2 | `org_id`/`tenant_id`/`project_id`/`user_id`/`owner_id` argument used as a fallback/override for the session's own scope |
-| `mcp-wildcard-sentinel-scope-bypass` | S4 | a `"*"`/`"all"` sentinel value bypasses scope filtering with no role check before the `if` or inside the branch ahead of the wide read; **hardened: requires authz bypass context, not textual comparison** |
-| `mcp-batch-resolve-missing-per-item-scope-filter` | S3 | a batch of client-supplied ids is resolved with no `.filter(...)` back to the caller's own scope; a filter that only drops missing rows, or compares with `args.orgId`, does not count |
+| `mcp-wildcard-sentinel-scope-bypass` | S4 | a `"*"`/`"all"` sentinel value bypasses scope filtering with no role check before the `if` or inside the branch ahead of the wide read. A ternary counts only when its wide branch holds a wide read (`listAll...`, `getAll...`); **hardened: requires authz bypass context, not textual comparison** |
+| `mcp-batch-resolve-missing-per-item-scope-filter` | S3 | a batch of client-supplied ids (a parameter of the function or a field of one) is resolved with no `.filter(...)` back to the caller's own scope; a filter that only drops missing rows, or compares with `args.orgId`, does not count |
 | `mcp-admin-named-tool-missing-role-check` | S5 | a tool named `*admin*` never calls a role-check function in its handler |
 | `mcp-client-supplied-scope-overrides-session-py-ternary` | S2 (Python) | Python's `x if x else y` spelling of the same override — a separate rule because a multi-language rule needs every pattern valid in *every* declared language |
 | `mcp-unscoped-query-object-fetch` | S7 | a repository fetch or write (`findOneBy` / `findOne({ where })` / `delete`; Prisma `findFirst({ where })`; Prisma `update({ where: { id } })` and Drizzle `findFirst({ where: eq(t.id, id) })` only when the id is the caller's own input, a destructured argument or a request field) whose filter carries an `id` (for `findFirst`, also a `slug`) but no tenant key (`camelCase` or `snake_case`). WARNING, not ERROR: a single call can't prove the entity is tenant-scoped, so it flags the shape for review |
@@ -286,13 +286,41 @@ A handler can contain a check that protects nothing. What the S1 rule
 
 | Shape | Reported? | Why |
 |---|---|---|
-| The result is thrown away: `check_access(session, doc)` alone on a line | No, when the name is one the rule accepts as a guard | The same line is correct if the function raises. That is decided in the function body, usually in another file, and the free engine reads one file at a time. |
+| The result is thrown away: `check_access(session, doc)` alone on a line | No, when the name is one the rule accepts as a guard | The same line is correct if the function raises. That is decided in the function body, which the free engine does not see when it sits in another file. |
 | The denial only logs: `if doc.org_id != session.org_id: logger.warning(...)` | Yes | The branch has to leave the path or call a helper named for refusing. |
 | The check runs on one path only: `if not fast: require_org_access(...)` | No | It looks the same as a legitimate setting (`if (config.strictAuthz) ...`); see the decision on toggles above. |
 | The other side of the comparison comes from the caller: `doc.org_id != args.org_id` | Yes, for `args`, `arguments`, `params`, `query`, `body`, `input` and `payload`, also under `req.` or `request.` | A renamed argument object, or a caller value handed to a guard (`require_org_access(org_id, doc)`), is not reported: the text does not show where the value came from. |
 
 A clean scan therefore does not show that the checks work. Read the guard, and
 call the tool as a second tenant.
+
+### False alarms of the S1, S3 and S4 rules on public code
+
+Measured on 2026-12-24 with semgrep 1.190.0 over 54 public repositories: 10,118
+JavaScript, TypeScript and Python files whose text could match one of the rules. The
+run had 192 rule timeouts, counted over the versions before and after the 2026-12-24
+guard fixes, and what timed out is not measured. Every finding was read by hand.
+
+| Rule | Findings | Wrong | After narrowing |
+|---|---|---|---|
+| `mcp-missing-object-authz-check` (S1) | 1 | 1 | not changed |
+| `mcp-batch-resolve-missing-per-item-scope-filter` (S3) | 25 | 25 | 2, both wrong |
+| `mcp-wildcard-sentinel-scope-bypass` (S4) | 20 | 20 | 0 |
+
+The wrong ones were mostly interface code, name lookups and constant lists. None was
+in a file that registers MCP tools. The last column was measured on the 33 files that
+had findings. The new conditions only remove findings, so a file that was scanned
+without one cannot gain one. It is unknown whether these repositories hold a real case, so the table says
+nothing about what the rules miss.
+
+The narrowing has a price, marked `MISSED` in
+[`batch-ids-source.ts`](semgrep/fixtures/batch-ids-source.ts) and
+[`wildcard-ternary-wide-read.js`](semgrep/fixtures/wildcard-ternary-wide-read.js):
+
+- S3 does not follow ids out of a validated body kept in a local
+  (`const body = c.req.valid("json")`) or ids split from one string.
+- S4 does not report a ternary that only drops the tenant key
+  (`orgId === "all" ? {} : { orgId }`).
 
 ## A real-world referent — and what it caught the rules missing
 
