@@ -528,13 +528,19 @@ rules:
   message: "A tool registered with an admin-sounding name never calls a role-check function in its handler. Naming a tool \"admin_*\" / \"*_admin_*\" is documentation, not enforcement \u2014 any\
     \ valid token can reach it unless the handler actually verifies the caller's role. CWE-863 \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s5--roletoken-type-bypass\n"
   patterns:
-  - pattern: server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => { ... }))
+  - pattern-either:
+    - pattern: server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => { ... }))
+    # The older API: the schema and description are optional and nothing wraps the handler.
+    - pattern: server.tool($NAME, ..., async (...) => { ... })
   - metavariable-regex:
       metavariable: $NAME
       regex: (?i).*admin.*
   - pattern-not-inside: "server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => {\n  ...\n  requireAdminRole(...);\n  ...\n}));\n"
   - pattern-not-inside: "server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => {\n  ...\n  checkAdminRole(...);\n  ...\n}));\n"
   - pattern-not-inside: "server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => {\n  ...\n  assertAdminRole(...);\n  ...\n}));\n"
+  - pattern-not-inside: "server.tool($NAME, ..., async (...) => {\n  ...\n  requireAdminRole(...);\n  ...\n});\n"
+  - pattern-not-inside: "server.tool($NAME, ..., async (...) => {\n  ...\n  checkAdminRole(...);\n  ...\n});\n"
+  - pattern-not-inside: "server.tool($NAME, ..., async (...) => {\n  ...\n  assertAdminRole(...);\n  ...\n});\n"
   metadata:
     cwe:
     - CWE-863

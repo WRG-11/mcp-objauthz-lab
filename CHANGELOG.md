@@ -61,6 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `detection/check-annotations.js` now also fails when a rule lacks a `ruleid:` or an
   `ok:` marker, when a fixture file carries no marker, and when a marker names a
   rule that does not exist.
+- `mcp-admin-named-tool-missing-role-check` also reads tools registered with the
+  older `server.tool` call, which it did not match.
 
 ### Changed
 
