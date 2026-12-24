@@ -166,3 +166,9 @@ async def vuln_export_checked_on_one_path(store, token, org_id, dry_run):
             require_admin_role(session)
         return ok(store.list_all_notes())
     return ok(store.list_notes_by_org(session.org_id))
+
+
+async def missed_export_by_filter(store, org_id):
+    """MISSED: the wildcard drops the tenant key from a dict filter."""
+    # ok: mcp-wildcard-sentinel-scope-bypass
+    return store.find_notes({} if org_id == "all" else {"org_id": org_id})

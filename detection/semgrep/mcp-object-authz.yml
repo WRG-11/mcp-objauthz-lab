@@ -465,6 +465,21 @@ rules:
           - metavariable-regex:
               metavariable: $METHOD
               regex: (?i)^(listAll|getAll|findAll|selectAll|list_all|get_all|find_all|select_all|all$)
+    # The ternary that drops the tenant key from a filter: an empty object on the
+    # wide side, and on the other side an object that carries the same parameter.
+    - patterns:
+      - pattern-either:
+        - pattern: '$PARAM === "*" ? $WIDE : {..., $KEY: $PARAM, ...}'
+        - pattern: '$PARAM === "all" ? $WIDE : {..., $KEY: $PARAM, ...}'
+        - pattern: '$PARAM == "*" ? $WIDE : {..., $KEY: $PARAM, ...}'
+        - pattern: '$PARAM == "all" ? $WIDE : {..., $KEY: $PARAM, ...}'
+      - metavariable-regex:
+          metavariable: $PARAM
+          regex: (?i).*(scope|org|tenant|project|team|workspace|account|user|owner|group|realm|namespace).*
+      # The pattern `{}` would also match an object that has keys.
+      - metavariable-regex:
+          metavariable: $WIDE
+          regex: ^[{]\s*[}]$
   - pattern-not-inside: 'requireAdminRole(...);
 
       ...'

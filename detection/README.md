@@ -19,7 +19,7 @@ siblings carry the shapes whose JavaScript spelling cannot parse as Python
 |---|---|---|
 | `mcp-missing-object-authz-check` | S1 | object resolved by id, mutated/returned with no `require*Access`/`check*Access`/`assert*Owner` call in between. WARNING: the pattern does not show that the id is the caller's or that no check exists elsewhere |
 | `mcp-client-supplied-scope-overrides-session` | S2 | `org_id`/`tenant_id`/`project_id`/`user_id`/`owner_id` argument used as a fallback/override for the session's own scope |
-| `mcp-wildcard-sentinel-scope-bypass` | S4 | a `"*"`/`"all"` sentinel value bypasses scope filtering with no role check before the `if` or inside the branch ahead of the wide read. A ternary counts only when its wide branch holds a wide read (`listAll...`, `getAll...`); **hardened: requires authz bypass context, not textual comparison** |
+| `mcp-wildcard-sentinel-scope-bypass` | S4 | a `"*"`/`"all"` sentinel value bypasses scope filtering with no role check before the `if` or inside the branch ahead of the wide read. A ternary counts only when its wide branch holds a wide read (`listAll...`, `getAll...`) or drops the tenant key from a filter (`{}` against `{ orgId }`); **hardened: requires authz bypass context, not textual comparison** |
 | `mcp-batch-resolve-missing-per-item-scope-filter` | S3 | a batch of client-supplied ids (a parameter of the function or a field of one) is resolved with no `.filter(...)` back to the caller's own scope; a filter that only drops missing rows, or compares with `args.orgId`, does not count |
 | `mcp-admin-named-tool-missing-role-check` | S5 | a tool named `*admin*` never calls a role-check function in its handler |
 | `mcp-client-supplied-scope-overrides-session-py-ternary` | S2 (Python) | Python's `x if x else y` spelling of the same override — a separate rule because a multi-language rule needs every pattern valid in *every* declared language |
@@ -319,8 +319,10 @@ The narrowing has a price, marked `MISSED` in
 
 - S3 does not follow ids out of a validated body kept in a local
   (`const body = c.req.valid("json")`) or ids split from one string.
-- S4 does not report a ternary that only drops the tenant key
-  (`orgId === "all" ? {} : { orgId }`).
+- S4 reports a ternary that drops the tenant key (`orgId === "all" ? {} : { orgId }`)
+  only with an empty object on the wide side. `undefined` or an empty list there is
+  missed, and so is the Python spelling. This form added no finding on the 33 files.
+  It is a false alarm when the caller's own org is bound outside the ternary.
 
 ## A real-world referent — and what it caught the rules missing
 
