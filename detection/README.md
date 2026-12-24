@@ -10,10 +10,10 @@ code, not just this lab's.
 
 [`semgrep/mcp-object-authz.yml`](semgrep/mcp-object-authz.yml) — 21
 [Semgrep](https://semgrep.dev) rules covering the shapes from the thirteen lab
-scenarios. Twelve of the twenty-one run against **Python as well as
+scenarios. Twelve of the twenty-two run against **Python as well as
 JavaScript/TypeScript**: three shared rules declare both, and nine `-py`
 siblings carry the shapes whose JavaScript spelling cannot parse as Python
-(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, for 50 rules across the `detection/semgrep/` directory. The table lists all of them:
+(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, for 51 rules across the `detection/semgrep/` directory. The table lists all of them:
 
 | Rule id | Scenario(s) | Pattern |
 |---|---|---|
@@ -26,6 +26,7 @@ siblings carry the shapes whose JavaScript spelling cannot parse as Python
 | `mcp-unscoped-query-object-fetch` | S7 | a repository fetch or write (`findOneBy` / `findOne({ where })` / `delete`; Prisma `findFirst({ where })`; Prisma `update({ where: { id } })` and Drizzle `findFirst({ where: eq(t.id, id) })` only when the id is the caller's own input, a destructured argument or a request field) whose filter carries an `id` (for `findFirst`, also a `slug`) but no tenant key (`camelCase` or `snake_case`). WARNING, not ERROR: a single call can't prove the entity is tenant-scoped, so it flags the shape for review |
 | `mcp-unscoped-query-object-fetch-taint` | S7 | taint-tracked variant: fires only when the `id` reaching the fetch/delete came from the **client** (`req.params`/`body`/`query`). A middleware-loaded `res.locals` object or a session value is server-trusted and stays silent — the provenance the pattern rule can't see. **WARNING**, higher precision / lower recall; run alongside the pattern rule |
 | `mcp-write-parent-from-client-argument` | S6 | a `create`/`save` call whose parent or tenant key comes from a caller-supplied argument instead of the session, with no membership check on it. **WARNING, not ERROR** — bound straight from an argument this is a true positive, bound through a local the variable's origin decides and one call site cannot show it |
+| `mcp-update-related-object-without-scope-check` | S6 | an `update`/`updateMany` that writes a relationship id (`projectId`, `assigneeId`, `parentId`, ...) from a destructured argument or request field, with no guard call on that id and no tenant-scoped lookup of it. **WARNING** — checks in middleware or another file are not visible, and `data: { ...patch }` is not read |
 | `mcp-batch-resolve-missing-per-item-scope-filter-py` | S3 (Python) | the same list→get asymmetry in list-comprehension spelling (`[store.get_note(i) for i in ids]`) |
 | `mcp-admin-named-tool-missing-role-check-py` | S5 (Python) | an `@mcp.tool()`-decorated function named `*admin*` whose body never calls a role check |
 | `mcp-unscoped-query-object-fetch-py` | S7 (Python) | SQLAlchemy spellings of the unscoped fetch: `filter_by(id=...)` with no tenant kwarg, and a primary-key `session.get(Model, pk)`. **WARNING**, same honesty as its JS sibling |

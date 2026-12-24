@@ -153,12 +153,12 @@ would have no coverage at all.
 
 ## Detection rules
 
-[`detection/`](detection/README.md) ships 50 [Semgrep](https://semgrep.dev)
+[`detection/`](detection/README.md) ships 51 [Semgrep](https://semgrep.dev)
 rules that flag these patterns in your own MCP server source, not just this
 lab's. There is one per code shape above, with Python siblings where the
 JavaScript spelling cannot parse as Python, plus Go, Rust, Kotlin, Java, Ruby, PHP, C#,
 and Swift language packs. Five additional rules cover file paths, dynamic code
-execution, and outbound requests. Twelve of the twenty-one object-authz rules run against Python, in the
+execution, and outbound requests. Twelve of the twenty-two object-authz rules run against Python, in the
 same rule as JavaScript/TypeScript or as a `-py` sibling, which matters because the
 reference MCP SDKs ship in both.
 

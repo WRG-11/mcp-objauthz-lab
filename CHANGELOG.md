@@ -63,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rule that does not exist.
 - `mcp-admin-named-tool-missing-role-check` also reads tools registered with the
   older `server.tool` call, which it did not match.
+- `mcp-update-related-object-without-scope-check`: an `update` that re-attaches a
+  row to a `projectId`, `assigneeId`, `parentId` or similar taken from the caller,
+  with no check of that id. Checking the row being edited does not cover it.
 
 ### Changed
 

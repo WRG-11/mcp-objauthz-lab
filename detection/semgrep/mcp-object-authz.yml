@@ -684,6 +684,74 @@ rules:
     confidence: MEDIUM
     references:
     - https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent
+- id: mcp-update-related-object-without-scope-check
+  languages:
+  - javascript
+  - typescript
+  severity: WARNING
+  message: "An update writes a relationship id (project, assignee, parent, ...) taken from the caller, with no visible check of that id. Authorizing the row being edited does not authorize the object it is re-attached to. Resolve the new id under the caller's tenant or verify membership before the write. A check in middleware or another file is not visible here, and a spread patch (data: { ...patch }) is not read. CWE-639/863 \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent\n"
+  patterns:
+  - pattern-either:
+    # a destructured argument, written longhand or shorthand
+    - patterns:
+      # `$KEY: $VALUE` also matches the shorthand `{ projectId }`.
+      - pattern: '$REPO.$UPDATE({ ..., data: { ..., $KEY: $VALUE, ... }, ... })'
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^(project|parent|assignee|sprint|team|workspace|organization|org|owner)_?id$
+      - pattern-either:
+        - pattern-inside: 'function $F({..., $VALUE, ...}, ...) { ... }'
+        - pattern-inside: '({..., $VALUE, ...}, ...) => { ... }'
+    # a request or argument field
+    - patterns:
+      - pattern: '$REPO.$UPDATE({ ..., data: { ..., $KEY: $VALUE, ... }, ... })'
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: ^(req\.|request\.)?(params|body|query|args|input)\??\.\w+$
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^(project|parent|assignee|sprint|team|workspace|organization|org|owner)_?id$
+  - metavariable-regex:
+      metavariable: $UPDATE
+      regex: ^update(Many)?$
+  # A guard call that names the new id.
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $GUARD(..., $VALUE, ...);
+          ...
+          $REPO.$UPDATE(...);
+      - metavariable-regex:
+          metavariable: $GUARD
+          regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)[A-Z_].*$
+  # Or the row looked up by the new id together with a tenant key, and refused
+  # when it is missing.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $ROW = await $STORE.$LOOKUP({ ..., id: $VALUE, $SCOPE: $OWN, ... });
+            ...
+            if (!$ROW) $ELSE;
+            ...
+            $REPO.$UPDATE(...);
+        - pattern: |
+            $ROW = await $STORE.$LOOKUP({ ..., where: { ..., id: $VALUE, $SCOPE: $OWN, ... }, ... });
+            ...
+            if (!$ROW) $ELSE;
+            ...
+            $REPO.$UPDATE(...);
+      - metavariable-regex:
+          metavariable: $SCOPE
+          regex: (?i)^(workspace|project|organization|org|tenant|account|user|owner|team)_?id$
+  metadata:
+    cwe:
+    - CWE-639
+    - CWE-863
+    category: security
+    confidence: LOW
+    references:
+    - https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent
 - id: mcp-batch-resolve-missing-per-item-scope-filter-py
   languages:
   - python
