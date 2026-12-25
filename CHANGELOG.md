@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mcp-write-parent-from-client-argument` and its Python sibling took a call that names
   only a permission (`requireScope(session, "notes:write")`) for a check of the
   destination. It says what the key may do, not where.
+- That change had made the S6 rule slow. A file over the 20-second limit we scan with
+  reports nothing for the rule: on 54 public repositories 14 of its 360 findings, in
+  three large test files, went missing this way, and came back with a longer limit. It
+  now reads the arguments only of calls named for a scope or a permission, and finds
+  all 14 within the limit. Those files took 7 to 17 seconds with the rule before both
+  changes, 33 to 52 with the slow one, and take 19 to 21 now. One 244 KB file still
+  runs over the limit.
 - `detection/README.md` counted 21 rules in `mcp-object-authz.yml`; there are 22.
 - The tests and the PoC start the HTTP server on `127.0.0.1` even when `HOST` is set in
   the shell, and the server's startup line names the real port under `PORT=0`.
