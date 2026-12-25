@@ -496,6 +496,13 @@ test("a record shared with the caller's org is marked, unless the call wrote it"
   await u.run(call("shared_read", {}, as(A)));
   await u.run(call("shared_write", {}, as(A)));
   assert.deepEqual(u.records().map((r) => [r.object_org, r.object_shared]), [["org_globex", true], ["org_globex", false]]);
+
+  // The caller's own record next to it is nothing to share, and an answer that leaves
+  // the list out does not make the record unshared.
+  const v = await lab({ modes: { ...FIXED, s3: "vuln" }, prepare: share, extend: tool("id_only", () => ({ id: "n_globex_1" })) });
+  await v.run(call("note_batch_get", { token: A, ids: ["n_acme_1", "n_globex_1"] }));
+  await v.run(call("id_only", {}, as(A)));
+  assert.deepEqual(v.records().map((r) => [r.object_org, r.object_shared]), [["org_acme,org_globex", true], ["org_globex", true]]);
 });
 
 test("two calls at once keep their own lines", async () => {
@@ -755,6 +762,7 @@ test("a part that cannot be read leaves a line that says so", async () => {
     ["u_alice", "org_globex,org_initech", "SyntaxError"],
     ["unknown", "org_globex,org_initech", "SyntaxError,TypeError"],
   ]);
+  assert.equal(t.records()[1].caller_scopes, "unknown");
 });
 
 // ── the rules that read the log ────────────────────────────────────────────

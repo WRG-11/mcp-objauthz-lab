@@ -63,7 +63,7 @@ test("a scan that finished says so and warns about nothing", () => {
 });
 
 test("a result that cannot be read is not measured, never clean", () => {
-  for (const scan of [undefined, "", "{", "[]", "null", "{}", '{"errors": null}', '{"errors": ["Timeout"]}', '{"errors": [{"type": "Timeout"}]}']) {
+  for (const scan of [undefined, "", "{", "[]", "null", "{}", '{"errors": null}', '{"errors": ["Timeout"]}', '{"errors": [{"type": "Timeout"}]}', '{"errors": [{"type": "Timeout", "rule_id": 5, "path": "a.js"}]}']) {
     const { status, lines, summary } = report(scan);
     assert.equal(status, 0, String(scan));
     assert.match(lines.join("\n"), /^::warning title=Scan not measured::[^\n]*not known/, String(scan));
@@ -86,7 +86,15 @@ test("a file name cannot start a workflow command or leave its code span", () =>
   assert.doesNotMatch(summary, /^::error/m);
   assert.match(summary, /- `src\/x\?::error::fake\?<b>%0A\.js`: rule-a\n/);
   // A rule id comes from our own files, but it is on the same line.
-  assert.equal(report({ errors: [timeout("a%b\nc", "src/a.js")] }).lines.length, 1);
+  const rule = report({ errors: [timeout("a%0Ab\nc", "src/a.js")] });
+  assert.equal(rule.lines.length, 1);
+  assert.match(rule.lines[0], /Rules: a%250Ab\?c\./);
+  // Characters that some readers also take for the end of a line.
+  assert.match(report({ errors: [timeout("rule-a", "a\u0085b\u2028c\u2029d.js")] }).summary, /- `a\?b\?c\?d\.js`: rule-a\n/);
+  // The limit is an input of the action.
+  const limit = report(SLOW, { SCAN_TIMEOUT: "60\n::error::fake" });
+  assert.equal(limit.lines.length, 1);
+  assert.match(limit.lines[0], /limit of 60\?::error::fake seconds/);
 });
 
 test("three timeouts in one file say that its other rules were skipped, and a long list is cut", () => {
@@ -99,7 +107,11 @@ test("three timeouts in one file say that its other rules were skipped, and a lo
   assert.match(many.lines[0], /60 file\(s\)/);
 });
 
-test("without a step summary the warning is still printed", () => {
+test("without a step summary the warning is still printed, and one that has text keeps it", () => {
+  const earlier = join(dir, "earlier.md");
+  writeFileSync(earlier, "earlier step\n");
+  report(SLOW, { GITHUB_STEP_SUMMARY: earlier });
+  assert.match(readFileSync(earlier, "utf8"), /^earlier step\n### Incomplete scan\n/);
   const { status, lines } = report(SLOW, { GITHUB_STEP_SUMMARY: "" });
   assert.equal(status, 0);
   assert.match(lines[0], /^::warning/);

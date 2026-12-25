@@ -256,7 +256,7 @@ export function logCalls(server, store, sink = createSink(), sessionOwner = unde
     const call = current.getStore();
     if (record && call) {
       call.written.add(record.orgId);
-      if (scope) call.needed.add(scope);
+      call.needed.add(scope);
     }
     return record;
   };
