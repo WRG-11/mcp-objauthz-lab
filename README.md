@@ -86,7 +86,7 @@ Requirements: Node.js 22 or later.
 
 ```bash
 npm install
-npm test    # 208 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
+npm test    # 217 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
 npm run poc # 66-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```
@@ -133,7 +133,7 @@ authorized handler, and is fixed. Scanned on 2026-12-23, the rules produce zero
 findings on the compiled `@modelcontextprotocol/sdk` 1.32.2, with a planted canary
 proving the scan reached it; two rules timed out on its `types.js`.
 Semgrep gives each rule a time limit per file, 5 seconds by default, and a rule that runs over it reports
-nothing for that file, so for large files raise `--timeout` and check the scan's `errors`. The
+nothing for that file, so for large files raise `--timeout` and check the scan's `errors`. The GitHub Action below does both. The
 per-scenario breakdown is in [`detection/README.md`](detection/README.md) and the
 measurement notes are in [`docs/detection-notes.md`](docs/detection-notes.md).
 

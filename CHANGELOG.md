@@ -97,11 +97,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The GitHub Action says when a scan is incomplete. A rule that runs over semgrep's time
+  limit reports nothing for that file, and the action showed a file with a real S6 bug
+  as clean. It now warns, lists files and rules in the job summary, and has two inputs:
+  `timeout` (60 seconds; semgrep's default is 5) and `fail-on-timeout` (off).
 - Both servers write one JSON line per call, to stderr or to `LAB_CALL_LOG`: the
   caller's org next to the org of the record that was returned or written, the scopes
   of the key next to the scope a write needed, and whether a stored secret left. No
-  token, argument, secret or note text is written. The caller is the one the server accepted, never a
-  claim in the arguments.
+  token, argument, secret or note text is written. The caller is the one the server
+  accepted, never a claim in the arguments.
 - Five Sigma rules in `detection/sigma/` that read this log. They cover all 18
   scenarios in this lab and use its field names. An admin is left out only in
   the admin tool, which the first rule names and another server has to replace.

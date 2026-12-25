@@ -195,6 +195,21 @@ then fails the job if any finding is present. See
 The `path` input must name an existing file or directory inside the calling
 workflow's `GITHUB_WORKSPACE`.
 
+A rule that runs over its time limit on a file reports nothing for that file, and
+semgrep still exits 0. The action therefore warns, and names the files and rules in the
+job summary. Two inputs control this:
+
+| Input | Default | Effect |
+|---|---|---|
+| `timeout` | `60` | Seconds one rule may spend on one file. `0` means no limit |
+| `fail-on-timeout` | `false` | `true` fails the job when a rule ran over the limit |
+
+Semgrep's own default is 5 seconds. 60 comes from the slowest files of 54 public
+repositories: seven ran over 20 seconds with an earlier form of the S6 rule, and with
+the present one the slowest, 244 KB, took 49 seconds, start-up included. A scan grows
+longer only where a rule is that slow. On two of those files the S4 rule did not finish
+in 300 seconds either, so no limit covers everything.
+
 ## Honest results — this is not a magic bullet
 
 Two ways this was validated, with different outcomes, both worth knowing

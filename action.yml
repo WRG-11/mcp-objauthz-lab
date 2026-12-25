@@ -18,6 +18,18 @@ inputs:
       workflow to grant `security-events: write`.
     required: false
     default: 'true'
+  timeout:
+    description: >-
+      Seconds one rule may spend on one file. A rule that runs over it reports
+      nothing for that file. 0 means no limit.
+    required: false
+    default: '60'
+  fail-on-timeout:
+    description: >-
+      Fail the job when a rule ran over the time limit. By default the job only
+      warns that the result is incomplete.
+    required: false
+    default: 'false'
 
 runs:
   using: 'composite'
@@ -41,6 +53,7 @@ runs:
         RULES_DIR: ${{ github.action_path }}/detection/semgrep/
         SCAN_PATH: ${{ inputs.path }}
         RESOLVER: ${{ github.action_path }}/detection/resolve_scan_path.py
+        SCAN_TIMEOUT: ${{ inputs.timeout }}
       run: |
         # Rejects option-shaped values and paths that leave the checkout.
         scan_target=$(python3 "$RESOLVER")
@@ -54,6 +67,8 @@ runs:
           --exclude='*.test.*' --exclude='*.spec.*' \
           --exclude='test_*.py' --exclude='*_test.py' \
           --exclude='**/__tests__/**' --exclude='**/tests/**' --exclude='**/spec/**' \
+          --timeout="$SCAN_TIMEOUT" \
+          --json-output=mcp-objauthz-results.json \
           --output=mcp-objauthz-results.sarif
 
     - name: Upload SARIF to GitHub Security tab
@@ -62,7 +77,20 @@ runs:
       with:
         sarif_file: mcp-objauthz-results.sarif
 
+    # Semgrep exits 0 and prints nothing when a rule runs over the limit.
+    - name: Report rules that ran over the time limit
+      id: incomplete
+      shell: bash
+      env:
+        REPORT: ${{ github.action_path }}/detection/report_incomplete_scan.py
+        FAIL_ON_TIMEOUT: ${{ inputs.fail-on-timeout }}
+        SCAN_TIMEOUT: ${{ inputs.timeout }}
+      run: |
+        python3 "$REPORT" mcp-objauthz-results.json
+
     - name: Fail if findings present
+      # Also after a red step above: an incomplete scan can still have findings.
+      if: success() || steps.incomplete.outcome == 'failure'
       shell: bash
       run: |
         count=$(python3 -c "
