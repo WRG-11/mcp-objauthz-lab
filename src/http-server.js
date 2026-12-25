@@ -91,7 +91,6 @@ const authenticate = (req) => {
 };
 
 const httpServer = createServer(async (req, res) => {
-  // S16: refuse here, for every method, before the body is read or a session opened.
   // Not a scenario: on in every build, before the caller, the body and the session.
   if (!meantForUs(req.headers)) {
     req.resume();
@@ -99,6 +98,7 @@ const httpServer = createServer(async (req, res) => {
     return;
   }
   const caller = authenticate(req);
+  // S16: refuse here, for every method, before the body is read or a session opened.
   if (modes.s16 === "fixed" && !caller) {
     req.resume();
     res.writeHead(401, { "www-authenticate": "Bearer", "content-type": "text/plain" }).end("authentication required");
