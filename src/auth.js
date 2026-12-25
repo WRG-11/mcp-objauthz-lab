@@ -11,9 +11,9 @@
 // caller's org, and requireAdminRole() enforces the cross-tenant escape hatch.
 // The bugs are the tools that skip, bypass or short-circuit one of those
 // checks — except S7, which uses neither: its authorization IS the tenant
-// key inside a scoped query, and the bug is leaving that key out. One per
-// scenario S1-S7. S14 and S15 ask a different question, "may this KEY do
-// this?", which requireScope() answers. See src/tools.js.
+// key inside a scoped query, and the bug is leaving that key out. S14 and
+// S15 ask a different question, "may this KEY do this?", which requireScope()
+// answers. See src/tools.js.
 
 /** Raised when a token is unknown / the session cannot be established. */
 export class AuthnError extends Error {}

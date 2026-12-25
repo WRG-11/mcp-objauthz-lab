@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Both servers read the scenario toggles through `src/modes.js` instead of a copy
+  each, and the HTTP server's startup line states all fifteen. It said "S1..S9
+  default vuln" when they were fixed.
+- `solutions/s7.md` showed another note's title, and `solutions/s11.md` said the
+  vulnerable branch falls back to `session.userId` over stdio; it is
+  `session.orgId`.
 - The README and `challenges/README.md` said the lab runs over stdio with no
   network. S10 and S11 use the HTTP server on `127.0.0.1`, and both pages now say so.
 - The README said eleven object-authz rules run against Python; twelve do.

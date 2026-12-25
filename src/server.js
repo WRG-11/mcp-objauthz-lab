@@ -33,6 +33,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { createStore } from "./store.js";
 import { registerTools } from "./tools.js";
+import { readModes, describeModes } from "./modes.js";
 
 // Read the version from package.json rather than restating it here. The two
 // had already drifted apart: package.json said 3.1.0 while the version this
@@ -43,26 +44,7 @@ const { version } = JSON.parse(
   readFileSync(join(HERE, "..", "package.json"), "utf8"),
 );
 
-const fixed = (v) => v === "fixed";
-
-const modes = {
-  // LAB_MODE is kept as the primary alias for S1 (backward-compat with existing PoC usage).
-  s1: fixed(process.env.LAB_S1 ?? process.env.LAB_MODE) ? "fixed" : "vuln",
-  s2: fixed(process.env.LAB_S2) ? "fixed" : "vuln",
-  s3: fixed(process.env.LAB_S3) ? "fixed" : "vuln",
-  s4: fixed(process.env.LAB_S4) ? "fixed" : "vuln",
-  s5: fixed(process.env.LAB_S5) ? "fixed" : "vuln",
-  s6: fixed(process.env.LAB_S6) ? "fixed" : "vuln",
-  s7: fixed(process.env.LAB_S7) ? "fixed" : "vuln",
-  s8: fixed(process.env.LAB_S8) ? "fixed" : "vuln",
-  s9: fixed(process.env.LAB_S9) ? "fixed" : "vuln",
-  s10: fixed(process.env.LAB_S10) ? "fixed" : "vuln",
-  s11: fixed(process.env.LAB_S11) ? "fixed" : "vuln",
-  s12: fixed(process.env.LAB_S12) ? "fixed" : "vuln",
-  s13: fixed(process.env.LAB_S13) ? "fixed" : "vuln",
-  s14: fixed(process.env.LAB_S14) ? "fixed" : "vuln",
-  s15: fixed(process.env.LAB_S15) ? "fixed" : "vuln",
-};
+const modes = readModes(process.env);
 
 const server = new McpServer({
   name: "mcp-objauthz-lab",
@@ -77,5 +59,5 @@ await server.connect(transport);
 
 // stderr only — never stdout (that is the protocol channel).
 console.error(
-  `[mcp-objauthz-lab] up  S1=${modes.s1}  S2=${modes.s2}  S3=${modes.s3}  S4=${modes.s4}  S5=${modes.s5}  S6=${modes.s6}  S7=${modes.s7}  S8=${modes.s8}  S9=${modes.s9}  S10=${modes.s10}  S11=${modes.s11}  S12=${modes.s12}  S13=${modes.s13}  S14=${modes.s14}  S15=${modes.s15}  (S10 and S11 need HTTP)`,
+  `[mcp-objauthz-lab] up  ${describeModes(modes)}  (S10 and S11 need HTTP)`,
 );

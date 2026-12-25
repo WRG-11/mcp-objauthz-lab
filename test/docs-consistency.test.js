@@ -22,11 +22,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(join(root, rel), "utf8");
 
 // ── ground truth, derived from source ──────────────────────────────────────
-const serverSrc = read("src/server.js");
+const modesSrc = read("src/modes.js");
 const toolsSrc = read("src/tools.js");
 
 /** Scenario ids the server actually wires: s1..sN in the modes object. */
-const scenarios = [...serverSrc.matchAll(/^\s*s(\d+):\s*fixed\(/gm)].map((m) =>
+const scenarios = [...modesSrc.matchAll(/^\s*s(\d+):\s*fixed\(/gm)].map((m) =>
   Number(m[1]),
 );
 const scenarioCount = scenarios.length;
@@ -512,7 +512,7 @@ test("docs/configuration.md names every environment variable src/ reads", () => 
   const names = new Set(
     readdirSync(join(root, "src"))
       .filter((f) => f.endsWith(".js"))
-      .flatMap((f) => [...read(`src/${f}`).matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1])),
+      .flatMap((f) => [...read(`src/${f}`).matchAll(/\benv\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1])),
   );
   assert.ok(names.size >= scenarioCount, `expected at least the scenario toggles, saw ${[...names]}`);
   const doc = read("docs/configuration.md");
