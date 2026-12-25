@@ -7,371 +7,453 @@ rules:
   severity: WARNING
   message: "An object read from storage by id reaches a mutation or response with no recognized authorization or ownership check in between. The pattern does not show that the id came from the client or that no helper or middleware check exists elsewhere; confirm both before calling it an object-level authorization bug (BOLA/IDOR, CWE-639/862). See https://github.com/WRG-11/mcp-objauthz-lab#scenario-s1--missing-org-scope-check-the-original\n"
   patterns:
+  # Where the object comes from, and what happens to it. `await` is spelled out
+  # because a pattern without it does not match an awaited call.
   - pattern-either:
     - patterns:
-      - pattern: '$OBJ = $STORE.$GETMETHOD($ID);
-
+      - pattern: |
+          $OBJ = $STORE.$GETMETHOD($ID);
           ...
-
           $STORE.$MUTMETHOD($OBJ.$FIELD);
-
-          '
       - metavariable-regex:
           metavariable: $MUTMETHOD
           regex: (?i)^(delete|update).*
     - patterns:
-      - pattern: '$SESSION = $RESOLVE(...);
-
+      - pattern-inside: |
+          $SESSION = $RESOLVE(...);
           ...
-
+      - pattern: |
           $OBJ = $STORE.$GETMETHOD($ID);
-
           ...
-
           return ok($OBJ);
-
-          '
+    # The other shapes are also how a server that wraps someone else's API
+    # answers, and how a queue worker or a test cleanup writes. There no caller
+    # exists, so they count only after the handler resolved a caller identity.
+    - patterns:
+      - pattern-either:
+        - pattern-inside: |
+            $SESSION = $RESOLVE(...);
+            ...
+        - pattern-inside: |
+            $SESSION = await $RESOLVE(...);
+            ...
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(session|sess|principal|identity|claims|caller|actor|viewer|auth_?(info|ctx|context)|current_?user|user)$
+      # `user = await users.findUnique(...); return user` reads the object itself.
+      - metavariable-comparison:
+          comparison: str($SESSION) != str($OBJ)
+      # An HTTP or database session is not a caller, and neither is a user that
+      # was just created.
+      - metavariable-regex:
+          metavariable: $RESOLVE
+          regex: (?i)^(?!(.*\.)?(\w*client_?session|session|get_?session|create_?session|async_?session\w*|\w*session_?(maker|factory|local|scope)|(create|insert|upsert|seed|make|build|mock|fake|sign_?up|register)_?(?!session)\w*)$)
+      - pattern-either:
+        - patterns:
+          - pattern-either:
+            - pattern: |
+                $OBJ = $STORE.$GETMETHOD($ID);
+                ...
+                $STORE.$MUTMETHOD($OBJ.$FIELD, ...);
+            - pattern: |
+                $OBJ = await $STORE.$GETMETHOD($ID);
+                ...
+                $STORE.$MUTMETHOD($OBJ.$FIELD, ...);
+            - pattern: |
+                $OBJ = $STORE.$GETMETHOD($ID);
+                ...
+                await $STORE.$MUTMETHOD($OBJ.$FIELD, ...);
+            - pattern: |
+                $OBJ = await $STORE.$GETMETHOD($ID);
+                ...
+                await $STORE.$MUTMETHOD($OBJ.$FIELD, ...);
+            - pattern: |
+                $OBJ = $STORE.$GETMETHOD($ID);
+                ...
+                $RESULT = await $STORE.$MUTMETHOD($OBJ.$FIELD, ...);
+            - pattern: |
+                $OBJ = await $STORE.$GETMETHOD($ID);
+                ...
+                $RESULT = await $STORE.$MUTMETHOD($OBJ.$FIELD, ...);
+            - pattern: |
+                $OBJ = $STORE.$GETMETHOD($ID);
+                ...
+                return <... $STORE.$MUTMETHOD($OBJ.$FIELD, ...) ...>;
+            - pattern: |
+                $OBJ = await $STORE.$GETMETHOD($ID);
+                ...
+                return <... $STORE.$MUTMETHOD($OBJ.$FIELD, ...) ...>;
+          - metavariable-regex:
+              metavariable: $MUTMETHOD
+              regex: (?i)^(delete|update).*
+        - patterns:
+          - pattern-either:
+            - pattern: |
+                $OBJ = $STORE.$GETMETHOD($ID);
+                ...
+                return $WRAP($OBJ, ...);
+            - pattern: |
+                $OBJ = await $STORE.$GETMETHOD($ID);
+                ...
+                return $WRAP($OBJ, ...);
+          - metavariable-regex:
+              metavariable: $WRAP
+              regex: (?i)^(.*\.)?(ok|success|respond|reply|text|json|dumps|stringify|\w*(result|response))$
+        - patterns:
+          - pattern-either:
+            - pattern: |
+                $OBJ = $STORE.$GETMETHOD($ID);
+                ...
+                return $OBJ.$DUMP(...);
+            - pattern: |
+                $OBJ = await $STORE.$GETMETHOD($ID);
+                ...
+                return $OBJ.$DUMP(...);
+          - metavariable-regex:
+              metavariable: $DUMP
+              regex: (?i)^(to_?dict|as_?dict|dict|to_?json|json|model_dump\w*|serialize)$
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            return $OBJ;
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            return $OBJ;
+        - patterns:
+          - pattern-either:
+            - pattern: |
+                $OBJ = $STORE.$GETMETHOD($ID);
+                ...
+                return { ..., $PART: <... $OBJ ...>, ... };
+            - pattern: |
+                $OBJ = await $STORE.$GETMETHOD($ID);
+                ...
+                return { ..., $PART: <... $OBJ ...>, ... };
+            - pattern: |
+                $OBJ = $STORE.$GETMETHOD($ID);
+                ...
+                $BODY = $WRAP($OBJ, ...);
+                ...
+                return { ..., $PART: <... $BODY ...>, ... };
+            - pattern: |
+                $OBJ = await $STORE.$GETMETHOD($ID);
+                ...
+                $BODY = $WRAP($OBJ, ...);
+                ...
+                return { ..., $PART: <... $BODY ...>, ... };
+          - metavariable-regex:
+              metavariable: $PART
+              regex: ^["']?(content|contents|structuredContent)["']?$
   - metavariable-regex:
       metavariable: $GETMETHOD
-      regex: (?i)^(get|find).*
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      requireOrgAccess(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      require_org_access(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      requireOwnership(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      require_ownership(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      requireAccess(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      require_access(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      checkAccess(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      check_access(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      checkOwnership(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      check_ownership(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      assertOwner(...);
-
-      ...
-
-      '
-  - pattern-not: '$OBJ = $STORE.$GETMETHOD($ID);
-
-      ...
-
-      assert_owner(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      requireOrgAccess(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      require_org_access(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      requireOwnership(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      require_ownership(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      requireAccess(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      require_access(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      checkAccess(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      check_access(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      checkOwnership(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      check_ownership(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      assertOwner(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      assert_owner(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      requireAdminRole(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      require_admin_role(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      checkAdminRole(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      check_admin_role(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      assertAdminRole(...);
-
-      ...
-
-      '
-  - pattern-not: '$SESSION = $RESOLVE(...);
-
-      ...
-
-      assert_admin_role(...);
-
-      ...
-
-      '
-  # The check written inline instead of as a guard call: an `if` whose
-  # condition compares the same key on the object and on the session
-  # (`note.orgId !== session.orgId`). Before, only guard calls counted, so the
-  # lab's own correctly authorized note_get was reported. The body of the `if`
-  # has to refuse (leave the path or call a helper named for refusing); a
-  # branch that only logs does not suppress the finding.
-  # There is one form per operator and operand order, for each of the two
-  # ranges the rule reports (from the session, and from the object). The
-  # rule's patterns parse as JavaScript (a Python-only pattern is a parse
-  # error), and the `!=` forms also match Python's `if a.k != b.k:`.
+      # A counter or a setting is not an object that belongs to someone.
+      regex: (?i)^(get|find)(?!\w*(count|total|size|quota|limit|status|version|config|settings?)$).*
+  # The caller's own record: the id is an identity field of the session.
+  - metavariable-regex:
+      metavariable: $ID
+      regex: (?i)^(?!(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|auth\w*|current_?user|user)\??\.(?!.*\b(params|query|body|args|arguments|input)\b)([\w?]+\.)*(sub|id|(user|account|owner|org|organization|tenant|workspace)_?id)$)
+  - metavariable-regex:
+      metavariable: $ID
+      regex: (?is)^(?!\{\s*where:\s*\{\s*id:\s*\(*\s*(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|auth\w*|current_?user|user)\b(?![^,}]*\b(params|query|body|args|arguments|input)\b)[^,}]*\bid\s*\}\s*\}$)
+  # A fixed key (`{ where: { id: "default" } }`) is a setting, not a caller's id.
+  - metavariable-regex:
+      metavariable: $ID
+      regex: (?is)^(?!\{\s*where:\s*\{\s*\w+:\s*(["'])[^"']*\1\s*\}\s*\}$)
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $ID = $ROOT.$ANY;
+            ...
+        - pattern: |
+            $ID = $ROOT?.$ANY;
+            ...
+        - pattern: |
+            $ID = $ROOT.get($ANY, ...);
+            ...
+      - metavariable-regex:
+          metavariable: $ROOT
+          regex: (?i)^(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|auth\w*|current_?user|user)(\W{1,2}(?!(params|query|body|args|arguments|input)\b)\w+)*$
+      - metavariable-regex:
+          metavariable: $ANY
+          regex: (?i)^["']?(sub|id|(user|account|owner|org|organization|tenant|workspace)_?id)["']?$
+  # A named guard call after the read. The names are spelled out: with a
+  # metavariable every call in the file is a candidate, and the rule times out.
   - pattern-not:
       patterns:
       - pattern-either:
         - pattern: |
-            $SESSION = $RESOLVE(...);
+            $OBJ = $READ;
             ...
-            $OBJ = $STORE.$GETMETHOD($ID);
-            ...
-            if (<... $OBJ.$K !== $SESSION.$K ...>) $THEN;
+            requireOrgAccess(...);
             ...
         - pattern: |
-            $OBJ = $STORE.$GETMETHOD($ID);
+            $OBJ = $READ;
             ...
-            if (<... $OBJ.$K !== $SESSION.$K ...>) $THEN;
-            ...
-        - pattern: |
-            $SESSION = $RESOLVE(...);
-            ...
-            $OBJ = $STORE.$GETMETHOD($ID);
-            ...
-            if (<... $OBJ.$K != $SESSION.$K ...>) $THEN;
+            await requireOrgAccess(...);
             ...
         - pattern: |
-            $OBJ = $STORE.$GETMETHOD($ID);
+            $OBJ = $READ;
             ...
-            if (<... $OBJ.$K != $SESSION.$K ...>) $THEN;
-            ...
-        - pattern: |
-            $SESSION = $RESOLVE(...);
-            ...
-            $OBJ = $STORE.$GETMETHOD($ID);
-            ...
-            if (<... $SESSION.$K !== $OBJ.$K ...>) $THEN;
+            require_org_access(...);
             ...
         - pattern: |
-            $OBJ = $STORE.$GETMETHOD($ID);
+            $OBJ = $READ;
             ...
-            if (<... $SESSION.$K !== $OBJ.$K ...>) $THEN;
-            ...
-        - pattern: |
-            $SESSION = $RESOLVE(...);
-            ...
-            $OBJ = $STORE.$GETMETHOD($ID);
-            ...
-            if (<... $SESSION.$K != $OBJ.$K ...>) $THEN;
+            await require_org_access(...);
             ...
         - pattern: |
-            $OBJ = $STORE.$GETMETHOD($ID);
+            $OBJ = $READ;
             ...
-            if (<... $SESSION.$K != $OBJ.$K ...>) $THEN;
+            requireOwnership(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await requireOwnership(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            require_ownership(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await require_ownership(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            requireAccess(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await requireAccess(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            require_access(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await require_access(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            checkAccess(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await checkAccess(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            check_access(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await check_access(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            checkOwnership(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await checkOwnership(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            check_ownership(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await check_ownership(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            assertOwner(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await assertOwner(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            assert_owner(...);
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            await assert_owner(...);
+            ...
+  # A named guard call above the read, the admin-role checks included.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $GUARD(...);
+            ...
+        - pattern: |
+            await $GUARD(...);
+            ...
+        - pattern: |
+            if (...) $GUARD(...);
+            ...
+      - metavariable-regex:
+          metavariable: $GUARD
+          regex: ^(requireOrgAccess|require_org_access|requireOwnership|require_ownership|requireAccess|require_access|checkAccess|check_access|checkOwnership|check_ownership|assertOwner|assert_owner|requireAdminRole|require_admin_role|checkAdminRole|check_admin_role|assertAdminRole|assert_admin_role)$
+  # A permission call above the read that is given an object's id
+  # (`authz.hasPermission({ user, id })`). One that names only a permission or
+  # the caller (`requirePermission("notes:read")`) says nothing about the object.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $GUARD($...WHAT);
+            ...
+        - pattern: |
+            await $GUARD($...WHAT);
+            ...
+      - metavariable-regex:
+          metavariable: $GUARD
+          regex: (?i)^(.*\.)?((has|check|require|assert|ensure|verify|enforce|validate)_?\w*(access|permissions?|ownership|owner)|authorize\w*)$
+      - metavariable-regex:
+          metavariable: $...WHAT
+          regex: (?s).*((?<![\w.])id\b|(?<!user)(?<!caller)(?<!actor)Id\b|(?<!user)(?<!caller)(?<!actor)_id\b)
+  # The tenant key is inside the query and comes from the session: the fix the
+  # unscoped-query rule asks for. A key taken from the caller's own arguments
+  # does not count.
+  # Read as text, because an object literal and a Python dict are different
+  # nodes and one pattern does not match both.
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $OBJ = $S.$M($FILTER);
+            ...
+        - pattern: |
+            $OBJ = await $S.$M($FILTER);
+            ...
+      - metavariable-regex:
+          metavariable: $FILTER
+          regex: (?is)^\{.*\b(workspace|project|organization|org|tenant|account|user|owner|team|realm|namespace)_?id["']?\s*:\s*(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|auth\w*|current_?user|user)\??\.(?!(params|query|body|args|arguments|input)\b)
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern-inside: |
+            $V = $ROOT.$F;
+            ...
+        - pattern-inside: |
+            $V = $ROOT?.$F;
+            ...
+      - metavariable-regex:
+          metavariable: $ROOT
+          regex: (?i)^(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|auth\w*|current_?user|user)(\W{1,2}(?!(params|query|body|args|arguments|input)\b)\w+)*$
+      - pattern-either:
+        - pattern: |
+            $OBJ = $S.$M({ ..., $KEY: $V, ... });
+            ...
+        - pattern: |
+            $OBJ = await $S.$M({ ..., $KEY: $V, ... });
+            ...
+        - pattern: |
+            $OBJ = $S.$M({ ..., where: { ..., $KEY: $V, ... }, ... });
+            ...
+        - pattern: |
+            $OBJ = await $S.$M({ ..., where: { ..., $KEY: $V, ... }, ... });
+            ...
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^["']?(workspace|project|organization|org|tenant|account|user|owner|team|realm|namespace)_?id["']?$
+  # The check written inline instead of as a guard call: an `if` whose
+  # condition compares the same key on the object and on the session
+  # (`note.orgId !== session.orgId`), or asks a helper that is named for the
+  # caller's right and is given the object (`!canAccess(session, note)`). The
+  # body of the `if` has to refuse (leave the path or call a helper named for
+  # refusing); a branch that only logs does not suppress the finding.
+  # The rule's patterns parse as JavaScript (a Python-only pattern is a parse
+  # error); they also match Python's `if a.k != b.k:` and `not can_access(...)`.
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            if (<... $OBJ.$K !== $CALLER.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            if (<... $OBJ.$K != $CALLER.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            if (<... $CALLER.$K !== $OBJ.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            if (<... $CALLER.$K != $OBJ.$K ...>) $THEN;
             ...
       - metavariable-regex:
           metavariable: $THEN
           regex: (?s).*(\b(throw|raise|return|continue)\b|\b(deny|forbid|abort|unavailable)\w*\s*\()
       # Comparing with the caller's own `args.orgId` refuses nobody.
       - metavariable-regex:
-          metavariable: $SESSION
+          metavariable: $CALLER
           regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            if (<... !$MAY(..., $OBJ, ...) ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            if (<... !(await $MAY(..., $OBJ, ...)) ...>) $THEN;
+            ...
+      - metavariable-regex:
+          metavariable: $THEN
+          regex: (?s).*(\b(throw|raise|return|continue)\b|\b(deny|forbid|abort|unavailable)\w*\s*\()
+      - metavariable-regex:
+          metavariable: $MAY
+          regex: (?i)^(.*\.)?(can_?(access|read|view|see|edit|write|update|delete|manage)\w*|has_?\w*(access|permission)\w*|is_?(owner|owned|member|allowed|authorized|permitted)\w*|owns\w*|belongs_?to\w*)$
+  # The same helper with the use inside the branch it allows.
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            if ($MAY(..., $OBJ, ...)) { ... return $OUT; }
+        - pattern: |
+            $OBJ = $READ;
+            ...
+            if (await $MAY(..., $OBJ, ...)) { ... return $OUT; }
+      - metavariable-regex:
+          metavariable: $MAY
+          regex: (?i)^(.*\.)?(can_?(access|read|view|see|edit|write|update|delete|manage)\w*|has_?\w*(access|permission)\w*|is_?(owner|owned|member|allowed|authorized|permitted)\w*|owns\w*|belongs_?to\w*)$
   metadata:
     cwe:
     - CWE-639
@@ -390,12 +472,49 @@ rules:
     \ \u2014 always use the session's own scope and ignore (or reject) the caller-supplied value. CWE-639 \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s2--scope-as-param\n"
   patterns:
   - pattern-either:
-    - pattern: '$COND && $SCOPEPARAM ? $SCOPEPARAM : $SESSION.$FIELD'
-    - pattern: $SCOPEPARAM || $SESSION.$FIELD
-    - pattern: $SCOPEPARAM ?? $SESSION.$FIELD
-  - metavariable-regex:
-      metavariable: $SCOPEPARAM
-      regex: (?i)^(org_id|orgid|tenant_id|tenantid|project_id|projectid|account_id|accountid|workspace_id|workspaceid|user_id|userid|owner_id|ownerid)$
+    - patterns:
+      - pattern-either:
+        - pattern: '$COND && $SCOPEPARAM ? $SCOPEPARAM : $SESSION.$FIELD'
+        - pattern: '$SCOPEPARAM || $SESSION.$FIELD'
+        - pattern: '$SCOPEPARAM ?? $SESSION.$FIELD'
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: (?i)^(org_id|orgid|tenant_id|tenantid|project_id|projectid|account_id|accountid|workspace_id|workspaceid|user_id|userid|owner_id|ownerid)$
+    # The same fallback with the argument still inside its object
+    # (`args.org_id ?? session.orgId`), or as a plain ternary. A client library
+    # writes `options.projectId ?? this.projectId` for its own default, so
+    # these count only over a value of the caller's session.
+    - patterns:
+      - pattern-either:
+        - pattern: '$SCOPEPARAM ? $SCOPEPARAM : $SESSION.$FIELD'
+        - pattern: '$SCOPEPARAM || $SESSION.$FIELD'
+        - pattern: '$SCOPEPARAM ?? $SESSION.$FIELD'
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: '(?i)^((\w+\??\.)*(args|arguments|params|input|body|query|payload|kwargs)\??(\.|(\?\.)?\[[\"'']|\.get\([\"'']))?(org_id|orgid|tenant_id|tenantid|project_id|projectid|account_id|accountid|workspace_id|workspaceid|user_id|userid|owner_id|ownerid)([\"'']\]|[\"'']\))?$'
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(.*\.)?(session|sess|ctx|context|principal|identity|claims|caller|auth\w*|current_?user|user)$
+    # Python: args.get("org_id", session.org_id)
+    - patterns:
+      - pattern: $ARGS.get($NAME, $SESSION.$FIELD)
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: '(?i)^["'']?(org_id|orgid|tenant_id|tenantid|project_id|projectid|account_id|accountid|workspace_id|workspaceid|user_id|userid|owner_id|ownerid)["'']?$'
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(.*\.)?(session|sess|ctx|context|principal|identity|claims|caller|auth\w*|current_?user|user)$
+    # The default of a destructured argument.
+    - patterns:
+      - pattern: 'const { ..., $SCOPEPARAM = $SESSION.$FIELD, ... } = $INPUT;'
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: (?i)^(org_id|orgid|tenant_id|tenantid|project_id|projectid|account_id|accountid|workspace_id|workspaceid|user_id|userid|owner_id|ownerid)$
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(.*\.)?(session|sess|ctx|context|principal|identity|claims|caller|auth\w*|current_?user|user)$
+  # Python's `x if x else y` is reported by the -py-ternary rule.
+  - pattern-not-regex: '[\w.()\[\]"'']+ if [\w.\[\]"'']+( is not None)? else [\w.]+'
   metadata:
     cwe:
     - CWE-639
@@ -642,11 +761,27 @@ rules:
     \ \u2014 always use the session's own scope and ignore (or reject) the caller-supplied value. CWE-639 \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s2--scope-as-param\n"
   patterns:
   - pattern-either:
-    - pattern: $SCOPEPARAM if $SCOPEPARAM else $SESSION.$FIELD
-    - pattern: $SCOPEPARAM if $SCOPEPARAM is not None else $SESSION.$FIELD
-  - metavariable-regex:
-      metavariable: $SCOPEPARAM
-      regex: (?i)^(org|tenant|project|team|workspace|account|user|owner|group|realm|namespace)_?id$
+    - patterns:
+      - pattern-either:
+        - pattern: $SCOPEPARAM if $SCOPEPARAM else $SESSION.$FIELD
+        - pattern: $SCOPEPARAM if $SCOPEPARAM is not None else $SESSION.$FIELD
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: (?i)^(org|tenant|project|team|workspace|account|user|owner|group|realm|namespace)_?id$
+    # The argument inside its object, and the reversed spelling: only over a
+    # value of the caller's session.
+    - patterns:
+      - pattern-either:
+        - pattern: $SCOPEPARAM if $SCOPEPARAM else $SESSION.$FIELD
+        - pattern: $SCOPEPARAM if $SCOPEPARAM is not None else $SESSION.$FIELD
+        - pattern: $SESSION.$FIELD if $SCOPEPARAM is None else $SCOPEPARAM
+        - pattern: $SESSION.$FIELD if not $SCOPEPARAM else $SCOPEPARAM
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: '(?i)^((\w+\??\.)*(args|arguments|params|input|body|query|payload|kwargs)\??(\.|(\?\.)?\[[\"'']|\.get\([\"'']))?(org|tenant|project|team|workspace|account|user|owner|group|realm|namespace)_?id([\"'']\]|[\"'']\))?$'
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(.*\.)?(session|sess|ctx|context|principal|identity|claims|caller|auth\w*|current_?user|user)$
   metadata:
     cwe:
     - CWE-639
@@ -763,6 +898,36 @@ rules:
       - metavariable-regex:
           metavariable: $CHECK
           regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)[A-Z_].*$
+  # A local variable that holds the session's own scope is the corrected form.
+  # One that is assigned again may hold the caller's value and still counts.
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $VAL = $ROOT.$SCOPE;
+          ...
+      - pattern-not: |
+          $VAL = $ROOT.$SCOPE;
+          ...
+          $VAL = $OTHER;
+          ...
+      - metavariable-regex:
+          metavariable: $ROOT
+          regex: (?i)^(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|auth\w*|current_?user|user)$
+      - metavariable-regex:
+          metavariable: $SCOPE
+          regex: (?i)^(org|organization|tenant|workspace|project|account|team|customer)_?id$
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            const { ..., $VAL, ... } = $RESOLVE(...);
+            ...
+        - pattern: |
+            const { ..., $VAL, ... } = await $RESOLVE(...);
+            ...
+      - metavariable-regex:
+          metavariable: $RESOLVE
+          regex: (?i)^(.*\.)?(resolve|get|require|verify|load)_?\w*(session|principal|identity|caller|auth\w*|user)$
   metadata:
     cwe:
     - CWE-639
@@ -1104,6 +1269,24 @@ rules:
       - metavariable-regex:
           metavariable: $CHECK
           regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)
+  # A local variable that holds the session's own scope is the corrected form.
+  # One that is assigned again may hold the caller's value and still counts.
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $VAL = $ROOT.$SCOPE
+          ...
+      - pattern-not: |
+          $VAL = $ROOT.$SCOPE
+          ...
+          $VAL = $OTHER
+          ...
+      - metavariable-regex:
+          metavariable: $ROOT
+          regex: (?i)^(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|auth\w*|current_?user|user)$
+      - metavariable-regex:
+          metavariable: $SCOPE
+          regex: (?i)^(org|organization|tenant|workspace|project|account|team|customer)_?id$
   metadata:
     cwe:
     - CWE-639
@@ -1133,6 +1316,24 @@ rules:
   - metavariable-regex:
       metavariable: $VAL
       regex: ^(?!.*(?i)(session|ctx|context|auth|principal|claims|token|user)\.).*$
+  # A local variable that holds the session's own scope is the corrected form.
+  # One that is assigned again may hold the caller's value and still counts.
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $VAL = $ROOT.$SCOPE;
+          ...
+      - pattern-not: |
+          $VAL = $ROOT.$SCOPE;
+          ...
+          $VAL = $OTHER;
+          ...
+      - metavariable-regex:
+          metavariable: $ROOT
+          regex: (?i)^(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|auth\w*|current_?user|user)$
+      - metavariable-regex:
+          metavariable: $SCOPE
+          regex: (?i)^(org|organization|tenant|workspace|project|account|team|customer)_?id$
   metadata:
     cwe:
     - CWE-639
@@ -1155,6 +1356,24 @@ rules:
   - metavariable-regex:
       metavariable: $VAL
       regex: ^(?!.*(?i)(session|ctx|context|auth|principal|claims|token|user)\.).*$
+  # A local variable that holds the session's own scope is the corrected form.
+  # One that is assigned again may hold the caller's value and still counts.
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $VAL = $ROOT.$SCOPE
+          ...
+      - pattern-not: |
+          $VAL = $ROOT.$SCOPE
+          ...
+          $VAL = $OTHER
+          ...
+      - metavariable-regex:
+          metavariable: $ROOT
+          regex: (?i)^(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|auth\w*|current_?user|user)$
+      - metavariable-regex:
+          metavariable: $SCOPE
+          regex: (?i)^(org|organization|tenant|workspace|project|account|team|customer)_?id$
   metadata:
     cwe:
     - CWE-639
@@ -1408,12 +1627,38 @@ rules:
   message: "A caller-supplied scope or aud argument, mirroring a token claim, can override the server-trusted session scope. A claim the client can set must never select whose data a tool operates on. Use the session's own scope and ignore (or reject) the caller-supplied value. The org_id/tenant_id/user_id spelling of the same override is mcp-client-supplied-scope-overrides-session. CWE-639. See https://github.com/WRG-11/mcp-objauthz-lab#scenario-s13--jwt-token-scope-confusion"
   patterns:
   - pattern-either:
-      - pattern: '$COND && $SCOPEPARAM ? $SCOPEPARAM : $SESSION.$FIELD'
-      - pattern: '$SCOPEPARAM ?? $SESSION.$FIELD'
-      - pattern: '$SCOPEPARAM || $SESSION.$FIELD'
-  - metavariable-regex:
-      metavariable: $SCOPEPARAM
-      regex: (?i)^(scope|aud)$
+    - patterns:
+      - pattern-either:
+        - pattern: '$COND && $SCOPEPARAM ? $SCOPEPARAM : $SESSION.$FIELD'
+        - pattern: '$SCOPEPARAM || $SESSION.$FIELD'
+        - pattern: '$SCOPEPARAM ?? $SESSION.$FIELD'
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: (?i)^(scope|aud)$
+    # The same fallback with the argument still inside its object
+    # (`args.org_id ?? session.orgId`), or as a plain ternary. A client library
+    # writes `options.projectId ?? this.projectId` for its own default, so
+    # these count only over a value of the caller's session.
+    - patterns:
+      - pattern-either:
+        - pattern: '$SCOPEPARAM ? $SCOPEPARAM : $SESSION.$FIELD'
+        - pattern: '$SCOPEPARAM || $SESSION.$FIELD'
+        - pattern: '$SCOPEPARAM ?? $SESSION.$FIELD'
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: '(?i)^((\w+\??\.)*(args|arguments|params|input|body|query|payload|kwargs)\??(\.|(\?\.)?\[[\"'']|\.get\([\"'']))?(scope|aud)([\"'']\]|[\"'']\))?$'
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(.*\.)?(session|sess|ctx|context|principal|identity|claims|caller|auth\w*|current_?user|user)$
+    # The default of a destructured argument.
+    - patterns:
+      - pattern: 'const { ..., $SCOPEPARAM = $SESSION.$FIELD, ... } = $INPUT;'
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: (?i)^(scope|aud)$
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(.*\.)?(session|sess|ctx|context|principal|identity|claims|caller|auth\w*|current_?user|user)$
   - pattern-not-inside: 'requireOrgAccess(...); ...'
   metadata:
     cwe:
@@ -1430,11 +1675,37 @@ rules:
   message: "A caller-supplied scope or aud argument, mirroring a token claim, can override the server-trusted session scope (Python ternary spelling). A claim the client can set must never select whose data a tool operates on. Use the session's own scope and ignore (or reject) the caller-supplied value. The org_id/tenant_id/user_id spelling of the same override is mcp-client-supplied-scope-overrides-session-py-ternary. CWE-639. See https://github.com/WRG-11/mcp-objauthz-lab#scenario-s13--jwt-token-scope-confusion"
   patterns:
   - pattern-either:
-      - pattern: '$SCOPEPARAM if $SCOPEPARAM else $SESSION.$FIELD'
-      - pattern: '$SCOPEPARAM if $SCOPEPARAM is not None else $SESSION.$FIELD'
-  - metavariable-regex:
-      metavariable: $SCOPEPARAM
-      regex: (?i)^(scope|aud)$
+    - patterns:
+      - pattern-either:
+        - pattern: $SCOPEPARAM if $SCOPEPARAM else $SESSION.$FIELD
+        - pattern: $SCOPEPARAM if $SCOPEPARAM is not None else $SESSION.$FIELD
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: (?i)^(scope|aud)$
+    # The argument inside its object, and the reversed spelling: only over a
+    # value of the caller's session.
+    - patterns:
+      - pattern-either:
+        - pattern: $SCOPEPARAM if $SCOPEPARAM else $SESSION.$FIELD
+        - pattern: $SCOPEPARAM if $SCOPEPARAM is not None else $SESSION.$FIELD
+        - pattern: $SESSION.$FIELD if $SCOPEPARAM is None else $SCOPEPARAM
+        - pattern: $SESSION.$FIELD if not $SCOPEPARAM else $SCOPEPARAM
+        - pattern: $SCOPEPARAM or $SESSION.$FIELD
+      - metavariable-regex:
+          metavariable: $SCOPEPARAM
+          regex: '(?i)^((\w+\??\.)*(args|arguments|params|input|body|query|payload|kwargs)\??(\.|(\?\.)?\[[\"'']|\.get\([\"'']))?(scope|aud)([\"'']\]|[\"'']\))?$'
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(.*\.)?(session|sess|ctx|context|principal|identity|claims|caller|auth\w*|current_?user|user)$
+    # Python: args.get("org_id", session.org_id)
+    - patterns:
+      - pattern: $ARGS.get($NAME, $SESSION.$FIELD)
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: '(?i)^["'']?(scope|aud)["'']?$'
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: (?i)^(.*\.)?(session|sess|ctx|context|principal|identity|claims|caller|auth\w*|current_?user|user)$
   - pattern-not-inside: 'require_org_access(...); ...'
   metadata:
     cwe:

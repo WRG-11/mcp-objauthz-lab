@@ -9,50 +9,152 @@ rules:
       see
       https://github.com/WRG-11/mcp-objauthz-lab#scenario-s1--missing-org-scope-check-the-original
     patterns:
-      - pattern: |
-          $OBJ := $STORE.$GETMETHOD($ID)
-          ...
-          $STORE.$MUTMETHOD($OBJ.$FIELD)
+      # Storage calls usually take a context and return an error as well.
+      - patterns:
+            - pattern-either:
+                - pattern: |
+                    $OBJ := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    $STORE.$MUTMETHOD(..., $OBJ.$FIELD)
+                - pattern: |
+                    $OBJ := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    $E = $STORE.$MUTMETHOD(..., $OBJ.$FIELD)
+                - pattern: |
+                    $OBJ := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    $E := $STORE.$MUTMETHOD(..., $OBJ.$FIELD)
+                - pattern: |
+                    $OBJ := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    return $STORE.$MUTMETHOD(..., $OBJ.$FIELD)
+                - pattern: |
+                    $OBJ := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    if $E := $STORE.$MUTMETHOD(..., $OBJ.$FIELD); $E != nil { ... }
+                - pattern: |
+                    $OBJ, $ERR := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    $STORE.$MUTMETHOD(..., $OBJ.$FIELD)
+                - pattern: |
+                    $OBJ, $ERR := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    $E = $STORE.$MUTMETHOD(..., $OBJ.$FIELD)
+                - pattern: |
+                    $OBJ, $ERR := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    $E := $STORE.$MUTMETHOD(..., $OBJ.$FIELD)
+                - pattern: |
+                    $OBJ, $ERR := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    return $STORE.$MUTMETHOD(..., $OBJ.$FIELD)
+                - pattern: |
+                    $OBJ, $ERR := $STORE.$GETMETHOD(..., $ID)
+                    ...
+                    if $E := $STORE.$MUTMETHOD(..., $OBJ.$FIELD); $E != nil { ... }
       - metavariable-regex:
           metavariable: $GETMETHOD
           regex: "(?i)^(Get|Find).*"
       - metavariable-regex:
           metavariable: $MUTMETHOD
           regex: "(?i)^(Delete|Update).*"
-      # Guard exemption list, enumerated one name per block (data, not
-      # prose) — both the exported PascalCase and unexported camelCase
-      # spelling of each of the three guard families, mirroring the -py/.js
-      # sibling's own policy.
-      - pattern-not: |
-          $OBJ := $STORE.$GETMETHOD($ID)
-          ...
-          RequireOrgAccess(...)
-          ...
-      - pattern-not: |
-          $OBJ := $STORE.$GETMETHOD($ID)
-          ...
-          requireOrgAccess(...)
-          ...
-      - pattern-not: |
-          $OBJ := $STORE.$GETMETHOD($ID)
-          ...
-          CheckAccess(...)
-          ...
-      - pattern-not: |
-          $OBJ := $STORE.$GETMETHOD($ID)
-          ...
-          checkAccess(...)
-          ...
-      - pattern-not: |
-          $OBJ := $STORE.$GETMETHOD($ID)
-          ...
-          AssertOwner(...)
-          ...
-      - pattern-not: |
-          $OBJ := $STORE.$GETMETHOD($ID)
-          ...
-          assertOwner(...)
-          ...
+      # A named guard, called alone or with its error checked.
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    $OBJ := $READ
+                    ...
+                    $GUARD(...)
+                    ...
+                - pattern: |
+                    $OBJ := $READ
+                    ...
+                    if $E := $GUARD(...); $E != nil { ... }
+                    ...
+                - pattern: |
+                    $OBJ := $READ
+                    ...
+                    $E := $GUARD(...)
+                    ...
+                - pattern: |
+                    $OBJ := $READ
+                    ...
+                    $E = $GUARD(...)
+                    ...
+                - pattern: |
+                    $OBJ, $ERR := $READ
+                    ...
+                    $GUARD(...)
+                    ...
+                - pattern: |
+                    $OBJ, $ERR := $READ
+                    ...
+                    if $E := $GUARD(...); $E != nil { ... }
+                    ...
+                - pattern: |
+                    $OBJ, $ERR := $READ
+                    ...
+                    $E := $GUARD(...)
+                    ...
+                - pattern: |
+                    $OBJ, $ERR := $READ
+                    ...
+                    $E = $GUARD(...)
+                    ...
+            - metavariable-regex:
+                metavariable: $GUARD
+                regex: '^([Rr]equireOrgAccess|[Cc]heckAccess|[Aa]ssertOwner)$'
+      # The check written inline. The branch has to refuse; one that only logs
+      # does not count.
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    $OBJ := $READ
+                    ...
+                    if <... $OBJ.$K != $CALLER.$K ...> { $...THEN }
+                    ...
+                - pattern: |
+                    $OBJ := $READ
+                    ...
+                    if <... $CALLER.$K != $OBJ.$K ...> { $...THEN }
+                    ...
+                - pattern: |
+                    $OBJ, $ERR := $READ
+                    ...
+                    if <... $OBJ.$K != $CALLER.$K ...> { $...THEN }
+                    ...
+                - pattern: |
+                    $OBJ, $ERR := $READ
+                    ...
+                    if <... $CALLER.$K != $OBJ.$K ...> { $...THEN }
+                    ...
+            - metavariable-regex:
+                metavariable: $...THEN
+                regex: '(?s).*\b(return|panic|continue)\b'
+            - metavariable-regex:
+                metavariable: $CALLER
+                regex: '^(?!(args|params|input|req|request)$)'
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    $OBJ := $READ
+                    ...
+                    if <... !$MAY(..., $OBJ, ...) ...> { $...THEN }
+                    ...
+                - pattern: |
+                    $OBJ, $ERR := $READ
+                    ...
+                    if <... !$MAY(..., $OBJ, ...) ...> { $...THEN }
+                    ...
+            - metavariable-regex:
+                metavariable: $...THEN
+                regex: '(?s).*\b(return|panic|continue)\b'
+            - metavariable-regex:
+                metavariable: $MAY
+                regex: '(?i)^(.*\.)?(can_?(access|read|view|see|edit|write|update|delete|manage)\w*|has_?\w*(access|permission)\w*|is_?(owner|owned|member|allowed|authorized|permitted)\w*|owns\w*|belongs_?to\w*)$'
     metadata:
       cwe: ["CWE-639", "CWE-862"]
       category: security
@@ -72,11 +174,20 @@ rules:
       shows up as a zero-value fallback instead. CWE-639 — see
       https://github.com/WRG-11/mcp-objauthz-lab#scenario-s2--scope-as-param
     patterns:
-      - pattern: |
-          $SCOPE := $ARGS.$SCOPEFIELD
-          if $SCOPE == "" {
-              $SCOPE = $SESSION.$FIELD
-          }
+      - pattern-either:
+          - pattern: |
+              $SCOPE := $ARGS.$SCOPEFIELD
+              if $SCOPE == "" {
+                  $SCOPE = $SESSION.$FIELD
+              }
+          # The other direction: start from the session, let the argument win.
+          - pattern: |
+              $SCOPE := $SESSION.$FIELD
+              ...
+              if $ARGS.$SCOPEFIELD != "" {
+                  $SCOPE = $ARGS.$SCOPEFIELD
+              }
+          - pattern: cmp.Or($ARGS.$SCOPEFIELD, $SESSION.$FIELD)
       # Field-name anchored, same as the JS/PY sibling's $SCOPEPARAM regex —
       # an ordinary zero-value default (limit, page, timeout) must not
       # trip this just because it shares the same Go idiom.
@@ -114,6 +225,15 @@ rules:
     # flags the SHAPE for a reader rather than asserting a bug.
     patterns:
       - pattern: $DB.First(&$X, $ID)
+      # The tenant is bound earlier in the same chain, as a column in a query
+      # string or as a field of a filter struct.
+      - metavariable-regex:
+          metavariable: $DB
+          regex: '(?is)^(?!.*\.Where\([^)]*\b(workspace|project|organization|org|tenant|account|user|owner|team|realm|namespace)_?id\b)'
+      # The caller's own record.
+      - metavariable-regex:
+          metavariable: $ID
+          regex: '(?i)^(?!(session|sess|principal|identity|claims|caller|current_?user)\.(\w+\.)*(sub|id|(user|account|owner|org|organization|tenant|workspace)_?id)$)'
     metadata:
       cwe: ["CWE-639"]
       category: security
