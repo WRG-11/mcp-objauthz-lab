@@ -25,19 +25,25 @@
 //     the scope of the key is not
 //   integration_get  ← S15 planted bug: returns the stored provider key in clear text
 //   integration_set_key  — correctly authorized: writes the key, never returns it
+//   workspace_report  ← S16 planted bug: no caller, reads every tenant as the server
+//   identity_sign_in  — the lab's identity provider: issues a signed token for one service
+//   note_list_signed  ← S17 planted bug: accepts a token issued for another service
+//   note_list_session  — correct itself; S18's planted bug is in src/http-server.js, which
+//     continues a session for anyone who knows its id
 //
 // Resource inventory:
 //
 //   note://{token}/{orgId}/{noteId}  ← S8 planted bug: scope read from the URI
 //     the caller wrote, instead of the session (resources/read surface)
 //
-// Each scenario is gated by its own mode flag (modes.s1..s15 = "vuln" | "fixed").
+// Each scenario is gated by its own mode flag (modes.s1..s18 = "vuln" | "fixed").
 // Scenarios are independent: you can set any combination to "fixed" to isolate one.
 
 import { z } from "zod";
 import { ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   resolveSession,
+  sessionFromHeaders,
   requireOrgAccess,
   requireAdminRole,
   requireScope,
@@ -45,6 +51,7 @@ import {
   AuthzError,
   NotFoundError,
 } from "./auth.js";
+import { issueToken, verifyToken, SERVICES } from "./identity.js";
 
 // ── result helpers (MCP tool result shape) ─────────────────────────────────
 const ok = (obj) => ({
@@ -89,9 +96,10 @@ const unavailable = (kind = "note") => {
  * Register every tool on the server.
  * @param {import("@modelcontextprotocol/sdk/server/mcp.js").McpServer} server
  * @param {ReturnType<import("./store.js").createStore>} store
- * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed", s14: "vuln"|"fixed", s15: "vuln"|"fixed" }} modes
+ * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed", s14: "vuln"|"fixed", s15: "vuln"|"fixed", s16: "vuln"|"fixed", s17: "vuln"|"fixed", s18: "vuln"|"fixed" }} modes
+ * @param {ReturnType<typeof resolveSession> | null} [sessionOwner] who opened the MCP session; HTTP only
  */
-export function registerTools(server, store, modes) {
+export function registerTools(server, store, modes, sessionOwner = null) {
   // whoami — echoes the server-trusted session (handy to verify token → org mapping).
   server.registerTool(
     "whoami",
@@ -809,6 +817,104 @@ export function registerTools(server, store, modes) {
       const integration = ownIntegration(session, id);
       store.setIntegrationKey(integration.id, api_key);
       return ok({ id: integration.id, provider: integration.provider, updated: true });
+    }),
+  );
+
+  // ── S16: workspace_report ──────────────────────────────────────────────────
+  // ANONYMOUS ENDPOINT (CWE-306), and a tool that works with the server's access.
+  //
+  // Every tool above asks for a token. This one has no caller at all: it reads
+  // the store as the server, for every tenant. On a developer's own stdio
+  // process that is arguable, because the only caller owns the process. The bug
+  // appears when the same tools are served over HTTP (src/http-server.js) and
+  // the endpoint does not ask who is calling either.
+  //
+  //   Exploit: connect to the HTTP server with no credentials, call workspace_report.
+  //
+  // The fix has two halves. The endpoint refuses a request without a known
+  // caller, and the tool answers for that caller instead of for the server.
+  server.registerTool(
+    "workspace_report",
+    {
+      description: "Summarize the notes of the workspace: how many there are, and their titles.",
+      inputSchema: {},
+    },
+    guard(async (_args, extra) => {
+      const orgIds =
+        modes.s16 === "vuln"
+          ? [...new Set(store.listAllNotes().map((n) => n.orgId))]
+          : [sessionFromHeaders(store, extra?.requestInfo?.headers).orgId];
+      return ok(
+        orgIds.map((orgId) => {
+          const notes = store.listNotesByOrg(orgId);
+          return { orgId, notes: notes.length, titles: notes.map((n) => n.title) };
+        }),
+      );
+    }),
+  );
+
+  // ── S17: note_list_signed ──────────────────────────────────────────────────
+  // TOKEN ISSUED FOR ANOTHER SERVICE (CWE-863).
+  //
+  // One identity provider signs in the users of several services. A token it
+  // issued for the calendar is genuine here too: right issuer, valid signature,
+  // not expired. Only its `aud` claim says that it was never meant for this
+  // server. Whoever runs the calendar, or reads its logs, holds such tokens.
+  //
+  // S13 is a different mistake: there a claim picks whose notes are returned.
+  // Here the notes are the right ones for the user, and the token is not theirs
+  // to give.
+  //
+  //   Exploit: take the token Alice sent to the calendar, call note_list_signed.
+  server.registerTool(
+    "identity_sign_in",
+    {
+      description: "Sign in to a service. Returns a signed access token issued for that service.",
+      inputSchema: { token: z.string(), service: z.enum(["notes", "calendar"]) },
+    },
+    guard(async ({ token, service }) => {
+      const session = resolveSession(store, token);
+      return ok({ access_token: await issueToken(session.userId, SERVICES[service]) });
+    }),
+  );
+
+  server.registerTool(
+    "note_list_signed",
+    {
+      description: "List the notes in your organization. Takes a signed access token.",
+      inputSchema: { access_token: z.string() },
+    },
+    guard(async ({ access_token }) => {
+      const options = modes.s17 === "fixed" ? { audience: SERVICES.notes } : {};
+      const claims = await verifyToken(access_token, options).catch(() => {
+        throw new AuthnError("invalid access token");
+      });
+      return ok(store.listNotesByOrg(store.getUser(claims.sub).orgId));
+    }),
+  );
+
+  // ── S18: note_list_session ─────────────────────────────────────────────────
+  // SESSION CONTINUED BY ANOTHER USER (CWE-639), on the HTTP transport.
+  //
+  // This tool is correct. It takes no token, because the caller was named when
+  // the MCP session was opened. The bug is in src/http-server.js: a request that
+  // carries an `Mcp-Session-Id` continues that session, whoever sends it. The
+  // session is an object, its id finds it, and its owner is never compared. That
+  // is S1 again, one layer below the tools.
+  //
+  //   Exploit: send a request as Bob with the id of Alice's session.
+  //
+  // Session ids are random, but they travel in headers and end up in proxy logs
+  // and error reports. An id says which session, never who is asking.
+  server.registerTool(
+    "note_list_session",
+    {
+      description: "List the notes in your organization. The caller is the user who opened this MCP session.",
+      inputSchema: {},
+    },
+    guard(async () => {
+      if (!sessionOwner) throw new AuthnError("this session was opened without a user");
+      return ok(store.listNotesByOrg(sessionOwner.orgId));
     }),
   );
 }

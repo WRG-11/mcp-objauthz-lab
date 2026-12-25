@@ -1,0 +1,149 @@
+rules:
+- id: mcp-http-endpoint-without-authentication
+  languages:
+  - javascript
+  - typescript
+  severity: WARNING
+  message: "An HTTP handler passes the request to the MCP transport and asks for no caller. Whoever reaches the port can call every tool, and a tool that works with the server's own credentials works for them. Refuse a request without a valid token before the transport sees it, or bind to 127.0.0.1. A gateway or a middleware in another file may already do this; check before you act. CWE-306 -- see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s16--anonymous-endpoint"
+  patterns:
+  - pattern-either:
+    - pattern: createServer(..., $HANDLER)
+    - pattern: $HTTP.createServer(..., $HANDLER)
+    - patterns:
+      # Exactly a path and a handler: anything between the two may be a guard.
+      - pattern: $APP.$ROUTE($PATH, $HANDLER)
+      - metavariable-regex:
+          metavariable: $ROUTE
+          regex: ^(get|post|put|delete|all)$
+  - metavariable-pattern:
+      metavariable: $HANDLER
+      patterns:
+      # In here a metavariable-regex reads a plain name and not `session.transport`,
+      # so the owner of the transport has patterns of its own.
+      - pattern-either:
+        - pattern: $TRANSPORT.$HANDLE(...)
+        - pattern: $TRANSPORT!.$HANDLE(...)
+        - pattern: $OWNER.$TRANSPORT.$HANDLE(...)
+        - pattern: $OWNER.$TRANSPORT!.$HANDLE(...)
+      - metavariable-regex:
+          metavariable: $TRANSPORT
+          regex: (?i)^.*transport.*$
+      - metavariable-regex:
+          metavariable: $HANDLE
+          regex: ^(handleRequest|handlePostMessage)$
+  # The handler reads the credential itself, or calls something named for it.
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: createServer(..., $HANDLER)
+        - pattern: $HTTP.createServer(..., $HANDLER)
+        - pattern: $APP.$ROUTE($PATH, $HANDLER)
+      - metavariable-pattern:
+          metavariable: $HANDLER
+          pattern-either:
+          - pattern: $ANY.authorization
+          - pattern: $ANY["authorization"]
+          - pattern: $ANY["Authorization"]
+          - pattern: $ANY.$READ("authorization")
+          - pattern: $ANY.$READ("Authorization")
+          - pattern: $ANY.auth
+          # ...or refuses with 401, whatever its check is called.
+          - pattern: $ANY.writeHead(401, ...)
+          - pattern: $ANY.status(401)
+          - pattern: $ANY.code(401)
+          - pattern: $ANY.sendStatus(401)
+          - patterns:
+            - pattern-either:
+              - pattern: $CHECK(...)
+              - pattern: $OWNER.$CHECK(...)
+            - metavariable-regex:
+                metavariable: $CHECK
+                regex: '(?i)^[\w$.]*(auth(?!or(s|_)?\b)|bearer|api_?key|verify_?\w*token|jwt)[\w$.]*$'
+  # A middleware or hook named for authentication covers the routes after it.
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $APP.$USE(..., $MIDDLEWARE, ...);
+          ...
+      - metavariable-regex:
+          metavariable: $USE
+          regex: ^(use|addHook|register)$
+      - metavariable-regex:
+          metavariable: $MIDDLEWARE
+          regex: '(?is)^[\w$.]*(auth(?!or(s|_)?\b)|bearer|api_?key|verify_?\w*token|jwt)[\w$.]*(\(.*)?$'
+  # Bound to loopback in so many words: only this machine reaches it.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: $SERVER.listen($PORT, $HOST, ...)
+        - pattern: |
+            $APP.$ROUTE($PATH, $HANDLER);
+            ...
+            $APP.listen($PORT, $HOST, ...);
+        - pattern: |
+            $SERVER = createServer(...);
+            ...
+            $SERVER.listen($PORT, $HOST, ...);
+        - pattern: |
+            $SERVER = $HTTP.createServer(...);
+            ...
+            $SERVER.listen($PORT, $HOST, ...);
+      - metavariable-regex:
+          metavariable: $HOST
+          regex: ^["'](127[.]0[.]0[.]1|localhost|::1)["']$
+  metadata:
+    cwe:
+    - CWE-306
+    category: security
+    confidence: LOW
+    references:
+    - https://github.com/WRG-11/mcp-objauthz-lab#scenario-s16--anonymous-endpoint
+    - https://github.com/advisories/GHSA-63gr-g7jc-v8rg
+    - https://github.com/advisories/GHSA-8jr5-6gvj-rfpf
+- id: mcp-http-endpoint-without-authentication-py
+  languages:
+  - python
+  severity: WARNING
+  message: "A FastMCP server is served over HTTP beyond this machine, and its constructor was given no auth. Whoever reaches the port can call every tool, and a tool that works with the server's own credentials works for them. Pass auth=, or bind to 127.0.0.1. A gateway in front may already ask for a token; check before you act. CWE-306 -- see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s16--anonymous-endpoint"
+  patterns:
+  - pattern: $MCP.run(..., transport=$TRANSPORT, ...)
+  - metavariable-regex:
+      metavariable: $TRANSPORT
+      regex: ^["'](http|sse|streamable-http)["']$
+  - pattern-inside: |
+      $MCP = FastMCP(...)
+      ...
+  # FastMCP listens on loopback unless it is told otherwise.
+  - pattern-either:
+    - pattern: $MCP.run(..., host=$HOST, ...)
+    - pattern-inside: |
+        $MCP = FastMCP(..., host=$HOST, ...)
+        ...
+  - metavariable-regex:
+      metavariable: $HOST
+      regex: ^(?!["'](127\.0\.0\.1|localhost|::1)["']$).*
+  - pattern-not-inside: |
+      $MCP = FastMCP(..., auth=$AUTH, ...)
+      ...
+  - pattern-not-inside: |
+      $MCP = FastMCP(..., token_verifier=$AUTH, ...)
+      ...
+  - pattern-not-inside: |
+      $MCP = FastMCP(..., auth_server_provider=$AUTH, ...)
+      ...
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $MCP.add_middleware($MIDDLEWARE)
+          ...
+      - metavariable-regex:
+          metavariable: $MIDDLEWARE
+          regex: (?i).*(auth|bearer|token|api_?key).*
+  metadata:
+    cwe:
+    - CWE-306
+    category: security
+    confidence: LOW
+    references:
+    - https://github.com/WRG-11/mcp-objauthz-lab#scenario-s16--anonymous-endpoint
+    - https://github.com/advisories/GHSA-73cv-556c-w3g6

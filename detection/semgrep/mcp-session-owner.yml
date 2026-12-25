@@ -1,0 +1,100 @@
+rules:
+- id: mcp-session-continued-without-owner-check
+  languages:
+  - javascript
+  - typescript
+  severity: WARNING
+  message: "An MCP session is found by the id in the `Mcp-Session-Id` header and continued, and nobody compares its owner with the authenticated caller. Any user who learns the id acts inside that session. Remember who opened the session and answer 404 to everyone else. CWE-639 -- see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s18--session-continued-by-another-user"
+  patterns:
+  - pattern-either:
+    - pattern: $SESSION = $SESSIONS[$ID];
+    - pattern: $SESSION = $SESSIONS.get($ID);
+  # The id is the one the client sends in the MCP session header.
+  - pattern-inside: |
+      $ID = $HEADER;
+      ...
+  - metavariable-regex:
+      metavariable: $HEADER
+      regex: (?is).*mcp-session-id
+  # The request is handed to that session, in the same block or after the `if`.
+  - pattern-either:
+    - pattern-inside: |
+        $SESSION = $FOUND;
+        ...
+        <... $TRANSPORT.handleRequest(...) ...>;
+    - pattern-inside: |
+        if ($KNOWN) { ... $SESSION = $FOUND; ... } else $OTHER
+        ...
+        <... $TRANSPORT.handleRequest(...) ...>;
+  # The server knows its caller: a middleware, or a call before the lookup.
+  - pattern-either:
+    - patterns:
+      - pattern-inside: $APP.$METHOD($PATH, ..., $GUARD, ..., $HANDLER)
+      - metavariable-regex:
+          metavariable: $GUARD
+          regex: (?i)^[\w$.]*(auth|bearer|verifytoken|apikey)[\w$.]*(\(|$)
+    - patterns:
+      - pattern-inside: |
+          $CALLER = <... $CHECK(...) ...>;
+          ...
+      - metavariable-regex:
+          metavariable: $CHECK
+          regex: (?i)^[\w$.]*(authenticate|authorize|bearer|verifytoken|verifyaccess|validatetoken|resolvecaller|getcaller|currentuser)[\w$.]*$
+    - patterns:
+      - pattern-inside: |
+          $CRED = $AUTHORIZATION;
+          ...
+      - metavariable-regex:
+          metavariable: $AUTHORIZATION
+          regex: (?is).*\bauthorization\b
+  # A refusal that compares the session with the caller, directly or through a helper.
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $SESSION.$OWNER !== $WHO ...>) return ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $SESSION.$OWNER !== $WHO ...>) { ... return ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $SESSION.$OWNER !== $WHO ...>) throw ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $SESSION.$OWNER !== $WHO ...>) { ... throw ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $WHO !== $SESSION.$OWNER ...>) return ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $WHO !== $SESSION.$OWNER ...>) { ... return ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $WHO !== $SESSION.$OWNER ...>) throw ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $WHO !== $SESSION.$OWNER ...>) { ... throw ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $SESSION?.$OWNER !== $WHO ...>) return ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $SESSION?.$OWNER !== $WHO ...>) { ... return ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $SESSION?.$OWNER !== $WHO ...>) throw ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $SESSION?.$OWNER !== $WHO ...>) { ... throw ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... !$OWNS(..., $SESSION, ...) ...>) return ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... !$OWNS(..., $SESSION, ...) ...>) { ... return ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... !$OWNS(..., $SESSION, ...) ...>) throw ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... !$OWNS(..., $SESSION, ...) ...>) { ... throw ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... !$OWNS(..., $SESSION.$OWNER, ...) ...>) return ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... !$OWNS(..., $SESSION.$OWNER, ...) ...>) { ... return ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... !$OWNS(..., $SESSION.$OWNER, ...) ...>) throw ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... !$OWNS(..., $SESSION.$OWNER, ...) ...>) { ... throw ...; }'
+  # The same, with the comparison kept in a variable.
+  - pattern-not-inside: '$SESSION = $FOUND; ... $FOREIGN = <... $SESSION?.$OWNER?.$KEY !== $WHO ...>; ... if (<... $FOREIGN ...>) return ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... $FOREIGN = <... $SESSION?.$OWNER?.$KEY !== $WHO ...>; ... if (<... $FOREIGN ...>) { ... return ...; }'
+  - pattern-not-inside: '$SESSION = $FOUND; ... $FOREIGN = <... $SESSION.$OWNER !== $WHO ...>; ... if (<... $FOREIGN ...>) return ...;'
+  - pattern-not-inside: '$SESSION = $FOUND; ... $FOREIGN = <... $SESSION.$OWNER !== $WHO ...>; ... if (<... $FOREIGN ...>) { ... return ...; }'
+  # The owner is kept in a table of its own, under the same id.
+  - pattern-not-inside: 'if (<... $OWNERS[$ID] !== $WHO ...>) return ...; ...'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $OWNERS[$ID] !== $WHO ...>) return ...;'
+  - pattern-not-inside: 'if (<... $OWNERS[$ID] !== $WHO ...>) { ... return ...; } ...'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $OWNERS[$ID] !== $WHO ...>) { ... return ...; }'
+  - pattern-not-inside: 'if (<... $WHO !== $OWNERS[$ID] ...>) return ...; ...'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $WHO !== $OWNERS[$ID] ...>) return ...;'
+  - pattern-not-inside: 'if (<... $WHO !== $OWNERS[$ID] ...>) { ... return ...; } ...'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $WHO !== $OWNERS[$ID] ...>) { ... return ...; }'
+  - pattern-not-inside: 'if (<... $OWNERS.get($ID) !== $WHO ...>) return ...; ...'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $OWNERS.get($ID) !== $WHO ...>) return ...;'
+  - pattern-not-inside: 'if (<... $OWNERS.get($ID) !== $WHO ...>) { ... return ...; } ...'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $OWNERS.get($ID) !== $WHO ...>) { ... return ...; }'
+  - pattern-not-inside: 'if (<... $WHO !== $OWNERS.get($ID) ...>) return ...; ...'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $WHO !== $OWNERS.get($ID) ...>) return ...;'
+  - pattern-not-inside: 'if (<... $WHO !== $OWNERS.get($ID) ...>) { ... return ...; } ...'
+  - pattern-not-inside: '$SESSION = $FOUND; ... if (<... $WHO !== $OWNERS.get($ID) ...>) { ... return ...; }'
+  metadata:
+    cwe:
+    - CWE-639
+    category: security
+    confidence: MEDIUM
+    references:
+    - https://github.com/WRG-11/mcp-objauthz-lab#scenario-s18--session-continued-by-another-user
+    - https://github.com/advisories/GHSA-jpw9-pfvf-9f58

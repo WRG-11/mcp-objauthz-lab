@@ -60,6 +60,16 @@ but forgets to check *whether you may touch this object*":
 - [ ] A secret returned with its record (→ S15). For each read tool, list the
   fields it returns. A stored key or password should come back as "set", not as
   its value.
+- [ ] An endpoint that asks for no caller (→ S16). Send one request without
+  credentials to every HTTP route that reaches the MCP transport, the GET and
+  DELETE ones too. Then look for tools that work with the server's own key: for
+  them the missing question exposes everything that key can reach.
+- [ ] A token whose audience nobody reads (→ S17). Find the call that verifies the
+  token. If the keys come from a shared identity provider, the call or the lines
+  after it must compare `aud` with this server's own identifier.
+- [ ] An MCP session continued by its id (→ S18). Find where `Mcp-Session-Id` looks up
+  a transport. The caller must be authenticated on every request, not only on the
+  first, and must be the user who opened the session. Check GET and DELETE too.
 - [ ] The siblings a fix did not touch (→ S1). When a changelog or commit says an
   authorization bug was fixed, read the neighbouring handlers that the commit left
   alone.

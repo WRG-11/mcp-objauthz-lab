@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SERVER = join(HERE, "..", "src", "server.js");
 const HTTP_SERVER = join(HERE, "..", "src", "http-server.js");
 const fixedEnv = Object.fromEntries(
-  Array.from({ length: 15 }, (_, index) => [`LAB_S${index + 1}`, "fixed"]),
+  Array.from({ length: 18 }, (_, index) => [`LAB_S${index + 1}`, "fixed"]),
 );
 
 async function call(client, name, args) {
@@ -130,7 +130,11 @@ test("HTTP transport refuses a request body over 1 MiB and keeps serving", async
     const send = (payload) =>
       fetch("http://127.0.0.1:31114/mcp", {
         method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          authorization: "Bearer alice-token",
+        },
         body: payload,
       });
     assert.equal((await send(body(limit + 1))).status, 413);

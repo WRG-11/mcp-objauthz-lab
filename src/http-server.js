@@ -1,4 +1,4 @@
-// Streamable-HTTP entry point for the lab — the transport S10 and S11 need.
+// Streamable-HTTP entry point for the lab — the transport S10, S11, S16 and S18 need.
 //
  // `server.js` (stdio) is the default for local use. This variant runs the SAME
  // tools and store over the MCP streamable-HTTP transport, so a tool call
@@ -11,10 +11,10 @@
  // Set HOST explicitly only when a non-loopback listener is intentional.
  // Toggle S10/S11 (or any scenario) the same way as the stdio server: LAB_S10=fixed LAB_S11=fixed.
  //
- // This is a deliberately minimal, single-session server for the lab/PoC — it is
- // NOT a production HTTP-MCP deployment (no auth on the endpoint, one shared
- // session). The teaching content is the header-trust bug inside the tool, not
- // the HTTP plumbing around it.
+ // This is a deliberately minimal server for the lab/PoC — it is
+ // NOT a production HTTP-MCP deployment (sessions never expire). For S10 and S11 the
+ // teaching content is the header-trust bug inside the tool. For S16 and S18 it is
+ // this file: who is calling, and whose session the request continues.
 
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -25,6 +25,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createStore } from "./store.js";
 import { registerTools } from "./tools.js";
+import { sessionFromHeaders, AuthnError } from "./auth.js";
 import { readModes, describeModes } from "./modes.js";
 
 const modes = readModes(process.env);
@@ -34,14 +35,23 @@ const { version } = JSON.parse(
   readFileSync(join(HERE, "..", "package.json"), "utf8"),
 );
 
-const server = new McpServer({ name: "mcp-objauthz-lab", version });
 const store = createStore();
-registerTools(server, store, modes);
 
-const transport = new StreamableHTTPServerTransport({
-  sessionIdGenerator: () => randomUUID(),
-});
-await server.connect(transport);
+// session id -> { transport, owner }: one MCP server per session, one store for all.
+// The owner is the caller who opened the session, or null when nobody was named.
+const sessions = new Map();
+
+async function openSession(owner) {
+  const server = new McpServer({ name: "mcp-objauthz-lab", version });
+  registerTools(server, store, modes, owner);
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: () => randomUUID(),
+    onsessioninitialized: (id) => { sessions.set(id, { transport, owner }); },
+    onsessionclosed: (id) => { sessions.delete(id); },
+  });
+  await server.connect(transport);
+  return { transport, owner };
+}
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const TOO_LARGE = Symbol("body too large");
@@ -66,13 +76,43 @@ const readBody = (req) =>
     });
   });
 
+const authenticate = (req) => {
+  try {
+    return sessionFromHeaders(store, req.headers);
+  } catch (err) {
+    if (err instanceof AuthnError) return null;
+    throw err;
+  }
+};
+
 const httpServer = createServer(async (req, res) => {
+  // S16: refuse here, for every method, before the body is read or a session opened.
+  const caller = authenticate(req);
+  if (modes.s16 === "fixed" && !caller) {
+    req.resume();
+    res.writeHead(401, { "www-authenticate": "Bearer", "content-type": "text/plain" }).end("authentication required");
+    return;
+  }
   const body = req.method === "POST" ? await readBody(req) : undefined;
   if (body === TOO_LARGE) {
     res.writeHead(413, { "content-type": "text/plain" }).end("request body too large");
     return;
   }
-  await transport.handleRequest(req, res, body);
+
+  const sessionId = req.headers["mcp-session-id"];
+  if (!sessionId) {
+    const { transport } = await openSession(caller);
+    await transport.handleRequest(req, res, body);
+    return;
+  }
+  // ← S18 PLANTED BUG: the id finds the session, and nobody asks whose it is.
+  const session = sessions.get(sessionId);
+  const foreign = modes.s18 === "fixed" && session?.owner?.userId !== caller?.userId; // ← THE FIX
+  if (!session || foreign) {
+    res.writeHead(404, { "content-type": "text/plain" }).end("session not found");
+    return;
+  }
+  await session.transport.handleRequest(req, res, body);
 });
 
 const port = Number(process.env.PORT ?? 3010);
