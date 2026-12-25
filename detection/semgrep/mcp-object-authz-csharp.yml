@@ -172,6 +172,11 @@ rules:
       pattern-either:
       - pattern: $P
       - pattern: $P.$F
+  # The caller's own record: an identity field of the session is not an id
+  # the caller chose.
+  - metavariable-regex:
+      metavariable: $ID
+      regex: '(?i)^(?!(session|sess|principal|identity|claims|caller|current_?user)\.(sub|id|(user|account|owner|org|organization|tenant|workspace)_?id)$)'
   metadata:
     cwe:
     - CWE-639

@@ -14,45 +14,81 @@ rules:
       see
       https://github.com/WRG-11/mcp-objauthz-lab#scenario-s1--missing-org-scope-check-the-original
     patterns:
-      - pattern: |
-          let $OBJ = $STORE.$GET(&$ID);
-          ...
-          $STORE.$MUT(&$OBJ.$FIELD);
+      # Storage calls in an async server end in `.await?`, and ids are passed by
+      # reference or by value.
+      - pattern-either:
+          - pattern: |
+              let $OBJ = $STORE.$GET(&$ID);
+              ...
+              $STORE.$MUT(&$OBJ.$FIELD);
+          - pattern: |
+              let $OBJ = $STORE.$GET(&$ID).await?;
+              ...
+              $STORE.$MUT(&$OBJ.$FIELD).await?;
+          - pattern: |
+              let $OBJ = $STORE.$GET(&$ID).await?;
+              ...
+              $STORE.$MUT(&$OBJ.$FIELD).await
+          - pattern: |
+              let $OBJ = $STORE.$GET(&$ID).await;
+              ...
+              $STORE.$MUT(&$OBJ.$FIELD).await;
+          - pattern: |
+              let $OBJ = $STORE.$GET(&$ID)?;
+              ...
+              $STORE.$MUT(&$OBJ.$FIELD)?;
+          - pattern: |
+              let $OBJ = $STORE.$GET($ID);
+              ...
+              $STORE.$MUT($OBJ.$FIELD);
+          - pattern: |
+              let $OBJ = $STORE.$GET($ID).await?;
+              ...
+              $STORE.$MUT($OBJ.$FIELD).await?;
+          - pattern: |
+              let $OBJ = $STORE.$GET($ID).await?;
+              ...
+              $STORE.$MUT($OBJ.$FIELD).await
+          - pattern: |
+              let $OBJ = $STORE.$GET($ID).await;
+              ...
+              $STORE.$MUT($OBJ.$FIELD).await;
+          - pattern: |
+              let $OBJ = $STORE.$GET($ID)?;
+              ...
+              $STORE.$MUT($OBJ.$FIELD)?;
       - metavariable-regex:
           metavariable: $GET
           regex: "(?i)^(get|find).*"
       - metavariable-regex:
           metavariable: $MUT
           regex: "(?i)^(delete|update).*"
+      - pattern-not:
+          patterns:
+            - pattern-either:
+                - pattern: |
+                    let $OBJ = $READ;
+                    ...
+                    $GUARD(...);
+                    ...
+                - pattern: |
+                    let $OBJ = $READ;
+                    ...
+                    $GUARD(...)?;
+                    ...
+                - pattern: |
+                    let $OBJ = $READ;
+                    ...
+                    $GUARD(...).await?;
+                    ...
+            - metavariable-regex:
+                metavariable: $GUARD
+                regex: ^(require_org_access|require_ownership|require_access|check_access|check_ownership|assert_owner)$
+      # The check written inline.
       - pattern-not: |
-          let $OBJ = $STORE.$GET(&$ID);
+          let $OBJ = $READ;
           ...
-          require_org_access(...);
-          ...
-      - pattern-not: |
-          let $OBJ = $STORE.$GET(&$ID);
-          ...
-          require_ownership(...);
-          ...
-      - pattern-not: |
-          let $OBJ = $STORE.$GET(&$ID);
-          ...
-          require_access(...);
-          ...
-      - pattern-not: |
-          let $OBJ = $STORE.$GET(&$ID);
-          ...
-          check_access(...);
-          ...
-      - pattern-not: |
-          let $OBJ = $STORE.$GET(&$ID);
-          ...
-          check_ownership(...);
-          ...
-      - pattern-not: |
-          let $OBJ = $STORE.$GET(&$ID);
-          ...
-          assert_owner(...);
+          if $OBJ.$K != $CALLER.$K { ... return $OUT; ... }
           ...
     metadata:
       cwe: ["CWE-639", "CWE-862"]
@@ -83,14 +119,23 @@ rules:
       whose data a tool operates on — always use the session's own scope
       instead of the caller-supplied field. CWE-639 — see
       https://github.com/WRG-11/mcp-objauthz-lab#scenario-s2--scope-as-param
-    patterns:
-      - pattern: $STORE.$METHOD($ID, &$SCOPEPARAM)
-      - metavariable-regex:
-          metavariable: $METHOD
-          regex: "(?i)^(get|find).*"
-      - metavariable-regex:
-          metavariable: $SCOPEPARAM
-          regex: "(?i)^(org_id|tenant_id|project_id|account_id|workspace_id|user_id|owner_id)$"
+    pattern-either:
+      - patterns:
+          - pattern: $STORE.$METHOD($ID, &$SCOPEPARAM)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: "(?i)^(get|find).*"
+          - metavariable-regex:
+              metavariable: $SCOPEPARAM
+              regex: "(?i)^(org_id|tenant_id|project_id|account_id|workspace_id|user_id|owner_id)$"
+      # An optional argument that wins over the session when it is present.
+      - patterns:
+          - pattern-either:
+              - pattern: $ARGS.$SCOPEFIELD.unwrap_or($SESSION.$FIELD)
+              - pattern: $ARGS.$SCOPEFIELD.unwrap_or_else(|| $SESSION.$FIELD.clone())
+          - metavariable-regex:
+              metavariable: $SCOPEFIELD
+              regex: "(?i)^(org_id|tenant_id|project_id|account_id|workspace_id|user_id|owner_id)$"
     metadata:
       cwe: ["CWE-639"]
       category: security

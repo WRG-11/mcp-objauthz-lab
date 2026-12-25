@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The S1, S2 and S13 rules and their Go and Rust versions missed spellings that
+  ordinary servers use: an awaited read, an answer in the SDK's `{ content: [...] }`
+  object, `args.org_id ?? session.orgId`, `args.get("org_id", session.org_id)`, Go
+  calls that return an error, Rust's `.await?`. Of 85 such spellings the old rules
+  report 22 and the new ones all 85.
+- The S6 and S8 rules reported a local variable that holds the session's own scope,
+  and the Go, Java, Kotlin and C# S7 rules reported the caller's own record.
+- `mcp-client-path-file-read-js` was silent when a tool read its `file_path` argument
+  directly or through a local; it only knew `path.resolve` in between. It now follows
+  the argument to the read, and reports there instead of at the `resolve` line.
 - Both servers read the scenario toggles through `src/modes.js` instead of a copy
   each, and the HTTP server's startup line states all fifteen. It said "S1..S9
   default vuln" when they were fixed.

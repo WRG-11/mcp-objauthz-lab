@@ -1,21 +1,108 @@
 rules:
   - id: mcp-client-path-file-read-js
+    mode: taint
     languages: [javascript, typescript]
     severity: WARNING
-    message: A caller-named path is resolved and read without a containing-directory check. Confirm that the MCP tool confines reads to its intended root (CWE-22).
-    patterns:
-      - pattern-either:
-          - pattern: |
-              const $ABS = path.resolve($FILEPATH);
+    message: A caller-named path is read without a containing-directory check. Confirm that the MCP tool confines reads to its intended root (CWE-22).
+    pattern-sources:
+      # An argument of an MCP tool, destructured or read from the args object.
+      - patterns:
+          - pattern-either:
+              - pattern-inside: '$SERVER.registerTool($NAME, ..., async ({ ..., $FILEPATH, ... }, ...) => { ... })'
+              - pattern-inside: '$SERVER.registerTool($NAME, ..., ({ ..., $FILEPATH, ... }, ...) => { ... })'
+              - pattern-inside: '$SERVER.tool($NAME, ..., async ({ ..., $FILEPATH, ... }, ...) => { ... })'
+              - pattern-inside: '$SERVER.tool($NAME, ..., ({ ..., $FILEPATH, ... }, ...) => { ... })'
+          - pattern: $FILEPATH
+          - metavariable-regex:
+              metavariable: $FILEPATH
+              regex: (?i)^(file_?path|input_?path|source_?path|path)$
+      - patterns:
+          - pattern-either:
+              - pattern-inside: '$SERVER.registerTool($NAME, ..., async ({ ..., $KEY: $FILEPATH, ... }, ...) => { ... })'
+              - pattern-inside: '$SERVER.registerTool($NAME, ..., ({ ..., $KEY: $FILEPATH, ... }, ...) => { ... })'
+              - pattern-inside: '$SERVER.tool($NAME, ..., async ({ ..., $KEY: $FILEPATH, ... }, ...) => { ... })'
+              - pattern-inside: '$SERVER.tool($NAME, ..., ({ ..., $KEY: $FILEPATH, ... }, ...) => { ... })'
+          - pattern: $FILEPATH
+          - metavariable-regex:
+              metavariable: $KEY
+              regex: (?i)^(file_?path|input_?path|source_?path|path)$
+      - patterns:
+          - pattern-either:
+              - pattern-inside: '$SERVER.registerTool($NAME, ..., async ($ARGS, ...) => { ... })'
+              - pattern-inside: '$SERVER.registerTool($NAME, ..., ($ARGS, ...) => { ... })'
+              - pattern-inside: '$SERVER.tool($NAME, ..., async ($ARGS, ...) => { ... })'
+              - pattern-inside: '$SERVER.tool($NAME, ..., ($ARGS, ...) => { ... })'
+          - pattern: $ARGS.$FILEPATH
+          - metavariable-regex:
+              metavariable: $FILEPATH
+              regex: (?i)^(file_?path|input_?path|source_?path|path)$
+      # Outside a tool only this one shape counts: a script that reads the file
+      # its own user named is no finding.
+      - patterns:
+          - pattern: path.resolve($FILEPATH)
+          - pattern-either:
+              - pattern-inside: |
+                  const $ABS = path.resolve($FILEPATH);
+                  ...
+                  const $DATA = await readFile($ABS);
+              - pattern-inside: |
+                  const $ABS = path.resolve($FILEPATH);
+                  ...
+                  const $DATA = await fs.readFile($ABS);
+          - metavariable-regex:
+              metavariable: $FILEPATH
+              regex: (?i)^(file_?path|input_?path|source_?path)$
+    pattern-sanitizers:
+      - pattern: path.basename(...)
+      - patterns:
+          - pattern: $CONFINE(...)
+          - metavariable-regex:
+              metavariable: $CONFINE
+              regex: '(?i)^[\w$.]*(safe|inside|within|confine|contain|allowed|sandbox|sanitize|validate)[\w$]*$'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: readFile($TARGET, ...)
+              - pattern: readFileSync($TARGET, ...)
+              - pattern: createReadStream($TARGET, ...)
+              - pattern: $FS.readFile($TARGET, ...)
+              - pattern: $FS.readFileSync($TARGET, ...)
+              - pattern: $FS.createReadStream($TARGET, ...)
+          - focus-metavariable: $TARGET
+          # Compared with a root, and refused when it lies outside. A prefix such
+          # as "/" or "http" is no root, and a branch that only logs refuses nothing.
+          - pattern-not-inside:
+              patterns:
+                - pattern-either:
+                    - pattern: |
+                        if (<... !$ANY.startsWith($ROOT) ...>) throw $ERR;
+                        ...
+                    - pattern: |
+                        if (<... !$ANY.startsWith($ROOT) ...>) { ... throw $ERR; }
+                        ...
+                    - pattern: |
+                        if (<... !$ANY.startsWith($ROOT) ...>) return ...;
+                        ...
+                    - pattern: |
+                        if (<... !$ANY.startsWith($ROOT) ...>) { ... return ...; }
+                        ...
+                    - pattern: 'if (<... $ANY.startsWith($ROOT) ...>) { ... }'
+                - metavariable-regex:
+                    metavariable: $ROOT
+                    regex: ^([^"']|["'].*/[^/"']).*
+          - pattern-not-inside: |
+              $REL = path.relative(...);
               ...
-              const $DATA = await readFile($ABS);
-          - pattern: |
-              const $ABS = path.resolve($FILEPATH);
+              if (<... $REL.startsWith("..") ...>) $REFUSE
               ...
-              const $DATA = await fs.readFile($ABS);
-      - metavariable-regex:
-          metavariable: $FILEPATH
-          regex: (?i)^(file_?path|input_?path|source_?path)$
+          - pattern-not-inside:
+              patterns:
+                - pattern: |
+                    $CONFINE(...);
+                    ...
+                - metavariable-regex:
+                    metavariable: $CONFINE
+                    regex: '(?i)^[\w$.]*(safe|inside|within|confine|contain|allowed|sandbox|sanitize|validate)[\w$]*$'
     metadata:
       cwe: [CWE-22]
       category: security
