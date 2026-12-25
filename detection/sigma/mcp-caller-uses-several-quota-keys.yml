@@ -38,5 +38,6 @@ correlation:
     gte: 2
 falsepositives:
   - A quota keyed on the address, and a caller who changes networks or uses two devices.
-    The line does not say which of the two it was.
+    The line does not say which of the two it was. The rule fires on the second address,
+    also when the caller stays within the quota.
 level: medium

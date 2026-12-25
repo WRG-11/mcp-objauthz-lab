@@ -3,22 +3,30 @@ id: 7f1b9a52-3c0e-4d86-9b47-52d8c1e6a0f3
 status: experimental
 description: |
   An MCP tool call or resource read returned or changed a record of an
-  organization the caller does not belong to. The caller is not an admin and the
-  record was not shared with the caller's organization.
+  organization the caller does not belong to. The record was not shared with the
+  caller's organization, and it was not an admin using the admin tool.
+
+  Set this up for your server: admin_tool names the one tool of this lab that is
+  meant to reach every organization. Replace it with your own list, for example
+  "tool: [support_lookup, admin_export]". A tool that is missing from the list fires
+  on each legitimate use by an admin. If admins have no such tool, delete admin_tool
+  from the detection and from the condition. Do not leave admins out by role alone:
+  the rule then stays silent when an admin account deletes another organization's
+  record with an ordinary tool.
 
   The rule compares two facts in the call log of this lab (src/call-log.js) and
   relies on no verdict of the server. Its limits:
   - It needs a log that writes the caller's org and the touched record's org side
     by side, taken from the response or the write. Taken from store reads, it
     fires on correct code that reads first and filters afterwards.
-  - caller_id, caller_role, transport and object_shared have to be present on every
+  - tool, caller_id, caller_role, transport and object_shared have to be present on every
     line that carries object_org. In ES|QL a missing field turns its filter into null, and the rule
     then matches nothing without saying so.
   - Comparing two fields converts to Splunk and ES|QL. The Lucene and EQL
     converters reject it; there, the shipper has to compute the comparison first.
   - It does not see a leak that carries no record: a copy saved under the
     caller's org, the bare text of a note, a count, or an error that confirms an id.
-  - A stolen or misused admin session is silent by design.
+  - A stolen or misused admin session is silent inside the admin tool.
   - The caller has to come from the check the server made. Read from the arguments
     of the call, it is whatever the caller typed.
   - Over a local transport (stdio) an anonymous call is left out: the caller is
@@ -42,16 +50,18 @@ detection:
     object_org|exists: true
   own:
     object_org|fieldref: caller_org
-  admin:
+  admin_tool:
     caller_role: admin
+    tool: note_admin_get
   shared:
     object_shared: true
   own_process:
     caller_id: anonymous
     transport: local
-  condition: touched and not own and not admin and not shared and not own_process
+  condition: touched and not own and not admin_tool and not shared and not own_process
 falsepositives:
   - Support staff whose role is not named admin
+  - An admin using a tool that is meant for all organizations and is not in admin_tool
   - Records shared by a mechanism the log does not mark with object_shared, such as
     this lab's share grants. A genuine grant and a forged one look the same (S9).
 level: high

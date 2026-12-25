@@ -431,9 +431,13 @@ that was returned or written, and the rules in [`sigma/`](sigma/) compare them:
 
 | Rule | Fires when |
 |---|---|
-| [`mcp-call-touches-another-orgs-record.yml`](sigma/mcp-call-touches-another-orgs-record.yml) | `object_org` differs from `caller_org`, the caller is not an admin, the record was not shared, and it is not an anonymous call over stdio |
+| [`mcp-call-touches-another-orgs-record.yml`](sigma/mcp-call-touches-another-orgs-record.yml) | `object_org` differs from `caller_org`, the record was not shared, and it is neither an admin in the admin tool nor an anonymous call over stdio |
 | [`mcp-caller-uses-several-quota-keys.yml`](sigma/mcp-caller-uses-several-quota-keys.yml) | one caller is counted under two or more quota keys within ten minutes (S11) |
 | [`mcp-signed-token-issued-for-another-service.yml`](sigma/mcp-signed-token-issued-for-another-service.yml) | the server accepted a signed token whose audience is not this server (S17) |
+
+The first rule names the admin tool of this lab, `note_admin_get`. On another server
+that name means nothing: put the tools there that are meant to reach every
+organization. The description of the rule says how, and what happens if one is missing.
 
 The caller is the user the server accepted during the call, else the one the bearer
 token in the headers belongs to. It is never read from the arguments: the SDK drops
@@ -460,8 +464,8 @@ What this does not show:
   not the owner of the MCP session. A session taken over by a colleague of the same
   organization stays silent; `session_owner` then differs from `caller_id`.
 - A genuine share grant looks like a forged one (S9), so redeeming one across
-  organizations fires. So does support staff whose role is not named admin, and one
-  person on two networks fires the quota rule. The rules list these as false positives.
+  organizations fires. So does support staff whose role is not named admin. One person
+  on two networks fires the quota rule without ever going over the quota. The rules list these as false positives.
 - An anonymous call over stdio is taken for the person who started the process. Behind
   a bridge that puts the server on the network that is wrong, and S16 stays silent.
   This was not tried with a real bridge.

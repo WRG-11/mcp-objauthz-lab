@@ -632,7 +632,20 @@ test("a part that cannot be read leaves a line that says so", async () => {
 test("the cross-org rule leaves out the owner of a local process, and only that", () => {
   const rule = readFileSync(join(ROOT, "detection/sigma/mcp-call-touches-another-orgs-record.yml"), "utf8");
   assert.match(rule, /\n {2}own_process:\r?\n {4}caller_id: anonymous\r?\n {4}transport: local\r?\n/);
-  assert.match(rule, /condition: touched and not own and not admin and not shared and not own_process\r?\n/);
+  assert.match(rule, /condition: touched and not own and not admin_tool and not shared and not own_process\r?\n/);
+});
+
+// An admin's reach is one tool. Left out by role alone, an admin could delete any record unseen.
+test("the cross-org rule leaves an admin out in the admin tool only", async () => {
+  const rule = readFileSync(join(ROOT, "detection/sigma/mcp-call-touches-another-orgs-record.yml"), "utf8");
+  assert.match(rule, /\n {2}admin_tool:\r?\n {4}caller_role: admin\r?\n {4}tool: note_admin_get\r?\n {2}\w/);
+  assert.equal(rule.split("caller_role: admin").length, 2);
+  const t = await lab({ modes: { ...FIXED, s1: "vuln" } });
+  await t.run(call("note_admin_get", { token: D, id: "n_acme_1" }));
+  await t.run(call("note_delete", { token: D, id: "n_acme_1" }));
+  assert.deepEqual(t.records().map((r) => [r.tool, r.caller_role, foreign(r)]), [
+    ["note_admin_get", "admin", true], ["note_delete", "admin", true],
+  ]);
 });
 
 test("the Sigma rules read only fields the log writes", async () => {
