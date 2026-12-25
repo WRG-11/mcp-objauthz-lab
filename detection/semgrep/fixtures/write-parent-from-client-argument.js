@@ -57,6 +57,30 @@ async function createNoteSafeChecked({ token, org_id, title }) {
   return store.createNote({ orgId: org_id, ownerId: session.userId, title });
 }
 
+// A scope says what the key may do, not where. This one lets every key with the scope
+// create in every organization.
+async function createNoteVulnBehindAScope({ token, org_id, title }) {
+  const session = resolveSession(store, token);
+  requireScope(session, "notes:write");
+  // ruleid: mcp-write-parent-from-client-argument
+  return store.createNote({ orgId: org_id, ownerId: session.userId, title });
+}
+
+// Correct: the permission is asked for in the organization the note goes to.
+async function createNoteSafePermissionThere({ token, org_id, title }) {
+  const session = resolveSession(store, token);
+  requirePermission(session, "notes:write", org_id);
+  // ok: mcp-write-parent-from-client-argument
+  return store.createNote({ orgId: org_id, ownerId: session.userId, title });
+}
+
+// Silent: a check that takes nothing says nothing about what it checks.
+async function createNoteSafeUnknownCheck({ org_id, title }) {
+  assertMayWrite();
+  // ok: mcp-write-parent-from-client-argument
+  return store.createNote({ orgId: org_id, title });
+}
+
 // Correct: a write with no tenant-shaped key at all is not this rule's
 // business, however many arguments it takes.
 async function createCommentSafe({ token, note_id, body }) {

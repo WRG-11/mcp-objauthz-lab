@@ -8,7 +8,7 @@ code, not just this lab's.
 
 ## What's here
 
-[`semgrep/mcp-object-authz.yml`](semgrep/mcp-object-authz.yml) — 21
+[`semgrep/mcp-object-authz.yml`](semgrep/mcp-object-authz.yml) holds 22
 [Semgrep](https://semgrep.dev) rules covering the shapes from the eighteen lab
 scenarios. Twelve of the twenty-two run against **Python as well as
 JavaScript/TypeScript**: three shared rules declare both, and nine `-py`
@@ -25,7 +25,7 @@ siblings carry the shapes whose JavaScript spelling cannot parse as Python
 | `mcp-client-supplied-scope-overrides-session-py-ternary` | S2 (Python) | Python's `x if x else y` spelling of the same override — a separate rule because a multi-language rule needs every pattern valid in *every* declared language. Also the reversed spelling (`session.org_id if org_id is None else org_id`) |
 | `mcp-unscoped-query-object-fetch` | S7 | a repository fetch or write (`findOneBy` / `findOne({ where })` / `delete`; Prisma `findFirst({ where })`; Prisma `update({ where: { id } })` and Drizzle `findFirst({ where: eq(t.id, id) })` only when the id is the caller's own input, a destructured argument or a request field) whose filter carries an `id` (for `findFirst`, also a `slug`) but no tenant key (`camelCase` or `snake_case`). WARNING, not ERROR: a single call can't prove the entity is tenant-scoped, so it flags the shape for review |
 | `mcp-unscoped-query-object-fetch-taint` | S7 | taint-tracked variant: fires only when the `id` reaching the fetch/delete came from the **client** (`req.params`/`body`/`query`). A middleware-loaded `res.locals` object or a session value is server-trusted and stays silent — the provenance the pattern rule can't see. **WARNING**, higher precision / lower recall; run alongside the pattern rule |
-| `mcp-write-parent-from-client-argument` | S6 | a `create`/`save` call whose parent or tenant key comes from a caller-supplied argument instead of the session, with no membership check on it. A local that holds the session's own scope is silent unless it is assigned again. **WARNING, not ERROR** — bound straight from an argument this is a true positive, bound through a local the variable's origin decides and one call site cannot show it |
+| `mcp-write-parent-from-client-argument` | S6 | a `create`/`save` call whose parent or tenant key comes from a caller-supplied argument instead of the session, with no membership check on it. A call that names only a permission (`requireScope(session, "notes:write")`) is no such check. A local that holds the session's own scope is silent unless it is assigned again. WARNING, not ERROR: bound straight from an argument this is a true positive, bound through a local the variable's origin decides and one call site cannot show it |
 | `mcp-update-related-object-without-scope-check` | S6 | an `update`/`updateMany` that writes a relationship id (`projectId`, `assigneeId`, `parentId`, ...) from a destructured argument or request field, with no guard call on that id and no tenant-scoped lookup of it. WARNING: checks in middleware or another file are not visible, and `data: { ...patch }` is not read |
 | `mcp-batch-resolve-missing-per-item-scope-filter-py` | S3 (Python) | the same list→get asymmetry in list-comprehension spelling (`[store.get_note(i) for i in ids]`); a later `if n is not None` does not count as the filter |
 | `mcp-admin-named-tool-missing-role-check-py` | S5 (Python) | an `@mcp.tool()`-decorated function named `*admin*` whose body never calls a role check |
@@ -224,9 +224,7 @@ of the 13 there were then flagged (S2, S4, S6, S7, S8, S9, S10, S11, S13). S1, S
 and S12 are missed.** S14 and S15 were added on 2026-12-24, and a
 scan of the same source that day flags S15 as well. S16 followed on 2026-12-25 and is missed: its check sits behind the
 toggle too. S17, added the same day, is flagged. S18, also that day, is missed for the
-same reason as S16. That makes 11 of the 18 scenarios. S6 is
-now reported by the S2 rule alone: the S6 rule takes the handler's key-scope check for a
-check of the destination. S14 has
+same reason as S16. That makes 11 of the 18 scenarios. S14 has
 no rule; see below. S1 and S5 have their guard call behind the toggle; S3
 and S12 have their per-item scope filter in the fixed branch of a toggle
 ternary, and the batch rule is silent when such a filter exists. Two earlier

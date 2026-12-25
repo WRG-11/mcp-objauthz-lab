@@ -39,6 +39,30 @@ def create_in_org_checked(store, token, org_id, title):
                              title=title)
 
 
+# A scope says what the key may do, not where. This one lets every key with the scope
+# create in every organization.
+def create_in_org_vuln_behind_a_scope(store, token, org_id, title):
+    session = resolve_session(store, token)
+    require_scope(session, "notes:write")
+    # ruleid: mcp-write-parent-from-client-argument-py
+    return store.create_note(org_id=org_id, owner_id=session.user_id, title=title)
+
+
+# Correct: the permission is asked for in the organization the note goes to.
+def create_in_org_safe_permission_there(store, token, org_id, title):
+    session = resolve_session(store, token)
+    require_permission(session, "notes:write", org_id)
+    # ok: mcp-write-parent-from-client-argument-py
+    return store.create_note(org_id=org_id, owner_id=session.user_id, title=title)
+
+
+# Silent: a check that takes nothing says nothing about what it checks.
+def create_in_org_safe_unknown_check(store, org_id, title):
+    assert_may_write()
+    # ok: mcp-write-parent-from-client-argument-py
+    return store.create_note(org_id=org_id, title=title)
+
+
 # Correct: a write with no tenant-shaped key at all is not this rule's
 # business.
 def create_comment_safe(store, token, note_id, body):

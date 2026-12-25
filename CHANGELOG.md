@@ -20,8 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `mcp-write-parent-from-client-argument` and its Python sibling took a call that names
+  only a permission (`requireScope(session, "notes:write")`) for a check of the
+  destination. It says what the key may do, not where.
+- `detection/README.md` counted 21 rules in `mcp-object-authz.yml`; there are 22.
 - The tests and the PoC start the HTTP server on `127.0.0.1` even when `HOST` is set in
   the shell, and the server's startup line names the real port under `PORT=0`.
+- They wait 30 seconds for that server instead of 8. It starts in about one, but on a
+  busy machine four tests gave up on it.
 - The S1, S2 and S13 rules and their Go and Rust versions missed spellings that
   ordinary servers use: an awaited read, an answer in the SDK's `{ content: [...] }`
   object, `args.org_id ?? session.orgId`, `args.get("org_id", session.org_id)`, Go
@@ -159,9 +165,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   detection measurement notes moved to `docs/` unchanged. The prose that stays
   is tightened. Every `## Scenario S<n>` heading stays in the README, so
   existing deep links keep working.
+- The README says on its first screen who the lab is for and that it must stay off a
+  reachable network. The full PoC output moved to `docs/poc-output.md`, and the tests
+  that hold it and the rows the README quotes read it there.
 - The README opens with the command that runs the PoC and two rows of its
-  output, copied from the expected-output block further down. A test fails
-  when an excerpt row is not in that block.
+  output, copied from the full output. A test fails when an excerpt row is not
+  in it.
 - `docs-consistency` now checks stated counts across the README and `docs/`
   together, and requires a walkthrough section for every scenario.
 - The two S13 rules have ids of their own:

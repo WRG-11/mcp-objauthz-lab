@@ -31,7 +31,7 @@ async function serve(env, use) {
   try {
     const port = await new Promise((resolve, reject) => {
       let text = "";
-      const timer = setTimeout(() => reject(new Error(`HTTP server did not start: ${text}`)), 8_000);
+      const timer = setTimeout(() => reject(new Error(`HTTP server did not start: ${text}`)), 30_000);
       proc.stderr.on("data", (chunk) => {
         text += chunk;
         const up = /up on \S*:(\d+) /.exec(text);

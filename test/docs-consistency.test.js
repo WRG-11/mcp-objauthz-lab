@@ -466,15 +466,18 @@ test("README's first-screen PoC excerpt comes from the expected-output block", (
     }
   });
   assert.equal(open, null, "README has an unclosed code fence");
-  const marker = lines.findIndex((l) => l.includes("Expected `npm run poc` output"));
-  assert.ok(marker > -1, "README no longer has the 'Expected `npm run poc` output' block");
-  const full = blocks.find((b) => b.start > marker);
-  assert.ok(full, "no code block follows 'Expected `npm run poc` output'");
-  const excerpt = blocks.find((b) => b.start < marker && b.body.some((l) => l.includes("Two-way gate:")));
+  const page = read("docs/poc-output.md").split(/\r?\n/);
+  const marker = page.findIndex((l) => l.includes("Expected `npm run poc` output"));
+  assert.ok(marker > -1, "docs/poc-output.md no longer has the 'Expected `npm run poc` output' block");
+  const from = page.indexOf("```", marker);
+  const to = page.indexOf("```", from + 1);
+  assert.ok(from > -1 && to > -1, "no code block follows 'Expected `npm run poc` output'");
+  const full = page.slice(from + 1, to);
+  const excerpt = blocks.find((b) => b.body.some((l) => l.includes("Two-way gate:")));
   assert.ok(excerpt, "README no longer opens with a PoC excerpt -- update this test");
   const rows = excerpt.body.filter((l) => l.trim() !== "");
   assert.ok(rows.length >= 3, "excerpt is too short to show anything");
-  const stray = rows.filter((l) => !full.body.includes(l));
+  const stray = rows.filter((l) => !full.includes(l));
   assert.deepEqual(stray, [], "excerpt lines that are not in the expected-output block");
 });
 

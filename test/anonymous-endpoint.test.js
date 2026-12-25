@@ -68,7 +68,7 @@ async function statuses(port, s16, attempts) {
   });
   try {
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("HTTP server did not start")), 8_000);
+      const timer = setTimeout(() => reject(new Error("HTTP server did not start")), 30_000);
       proc.stderr.on("data", (chunk) => {
         if (String(chunk).includes("up on")) { clearTimeout(timer); resolve(); }
       });
