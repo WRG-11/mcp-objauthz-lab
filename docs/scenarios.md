@@ -27,7 +27,7 @@ The same outlier in published software: [this advisory](https://github.com/OneUp
 describes one endpoint without the ownership check its siblings have. An earlier
 fix had covered the siblings and missed it.
 
-> The server exposes twenty-four tools in total; the ones that belong to the
+> The server exposes twenty-eight tools in total; the ones that belong to the
 > later scenarios are vulnerable in their own default state. Run
 > [`challenges/s1.md`](../challenges/s1.md)'s Setup command, which pins them to
 > `fixed`, or this scenario has more than one answer.
@@ -453,9 +453,63 @@ build returns `apiKeySet: true` to every role; the key can be replaced, never re
 
 ---
 
+## Scenario S16 — Anonymous endpoint
+
+**Tool:** `workspace_report`, over HTTP  **Class:** CWE-306, no authentication on an endpoint that works with the server's access  **Toggle:** `LAB_S16`
+
+Every other tool in the lab asks for a token. `workspace_report` asks for nobody:
+it reads the store as the server, for every tenant. In a local stdio process the
+only caller owns the process. Served over HTTP by an endpoint that does not ask
+either, it answers whoever reaches the port. The fixed build refuses a request
+without a known bearer token, and the report covers that caller's organization.
+
+**Challenge:** You have no token at all. Read the note titles of all three
+tenants. See [`challenges/s16.md`](../challenges/s16.md).
+
+---
+
+## Scenario S17 — Token issued for another service
+
+**Tool:** `note_list_signed`  **Class:** CWE-863, the audience of a token is not checked  **Toggle:** `LAB_S17`
+
+One identity provider signs tokens for two services, the notes and a calendar.
+`note_list_signed` checks the signature, the issuer and the expiry, and the
+vulnerable build stops there. A token that Alice sent to the calendar passes all
+three. The fixed build also asks whether the token was issued for this server.
+
+S13 is a different mistake. There a claim decides whose notes come back; here the
+notes belong to the user in the token, and the caller is not that user.
+
+**Challenge:** You run the calendar and hold the token Alice sent there. Read
+Acme's notes with it.
+
+See [`challenges/s17.md`](../challenges/s17.md).
+
+---
+
+## Scenario S18 — Session continued by another user
+
+**Tool:** `note_list_session`, over HTTP  **Class:** CWE-639, an MCP session is found by its id and its owner is not compared  **Toggle:** `LAB_S18`
+
+The HTTP server opens one MCP session per client and remembers who opened it.
+`note_list_session` takes no token and lists the notes of that user's organization.
+The tool is correct. In the vulnerable build the endpoint finds the session by the
+`Mcp-Session-Id` header and hands the request over, whoever sends it. The fixed build
+compares the session's owner with the caller first.
+
+This is S1 one layer below the tools: the session is an object, its id finds it, and
+nobody asks whose it is. S16 is the step before, where no caller is asked for at all.
+
+**Challenge:** You are Bob, with a valid token, and a proxy log showed you the id of
+Alice's session. Read Acme's notes.
+
+See [`challenges/s18.md`](../challenges/s18.md).
+
+---
+
 ## Proposed exercise: relationship reassignment after a checked create
 
-This is a design draft, not one of the fifteen implemented toggles. A server
+This is a design draft, not one of the eighteen implemented toggles. A server
 may validate a related project when creating a task, then accept a new
 `projectId` in an update without resolving that project under the same tenant.
 Checking the task being edited protects the target task; it does not prove

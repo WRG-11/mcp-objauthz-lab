@@ -18,6 +18,9 @@
 //   LAB_S13            — S13: note_get_by_token_scope trusts token's scope/aud claim ("JWT-scope confusion")
 //   LAB_S14            — S14: collection_add_note / _remove_note skip the key's scope ("narrow key still writes")
 //   LAB_S15            — S15: integration_get returns the stored provider key ("secret read-back")
+//   LAB_S16            — S16: workspace_report and the HTTP endpoint ask for no caller ("anonymous endpoint")
+//   LAB_S17            — S17: note_list_signed accepts a token issued for another service ("token audience")
+//   LAB_S18            — S18: the HTTP endpoint continues a session for anyone who knows its id ("session owner", HTTP-only)
 //
 // Each scenario is independent: set all to "fixed" to run the fully hardened server,
 // or mix vuln/fixed to isolate one scenario at a time.

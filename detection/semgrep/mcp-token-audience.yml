@@ -1,0 +1,79 @@
+rules:
+- id: mcp-token-audience-not-checked
+  languages:
+  - javascript
+  - typescript
+  severity: WARNING
+  message: "A token is verified against an identity provider's keys, and nobody asks which service it was issued for. When the provider serves more than one application, a token sent to any of them opens this server too. Pass `audience` to jwtVerify, or compare the `aud` claim with this server's own identifier. CWE-863 -- see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s17--token-issued-for-another-service"
+  patterns:
+  - pattern-either:
+    - pattern: jwtVerify($TOKEN, $KEYS)
+    - pattern: 'jwtVerify($TOKEN, $KEYS, {...})'
+    - pattern: $JOSE.jwtVerify($TOKEN, $KEYS)
+    - pattern: '$JOSE.jwtVerify($TOKEN, $KEYS, {...})'
+  - pattern-not: 'jwtVerify($TOKEN, $KEYS, {..., audience: $AUD, ...})'
+  - pattern-not: '$JOSE.jwtVerify($TOKEN, $KEYS, {..., audience: $AUD, ...})'
+  # Only a provider's key set. A secret of the server's own signs for no one else.
+  - pattern-either:
+    - pattern: jwtVerify($TOKEN, createRemoteJWKSet(...), ...)
+    - pattern: jwtVerify($TOKEN, createLocalJWKSet(...), ...)
+    - pattern-inside: |
+        $KEYS = createRemoteJWKSet(...);
+        ...
+    - pattern-inside: |
+        $KEYS = createLocalJWKSet(...);
+        ...
+  # The claim is read after the call.
+  - pattern-not-inside: |
+      const { payload: $CLAIMS } = await jwtVerify(...);
+      ...
+      <... $CLAIMS.aud ...>;
+  - pattern-not-inside: |
+      const { payload: $CLAIMS } = await jwtVerify(...);
+      ...
+      if (<... $CLAIMS.aud ...>) $REFUSE
+  - pattern-not-inside: |
+      $RESULT = await jwtVerify(...);
+      ...
+      if (<... $RESULT.payload.aud ...>) $REFUSE
+  metadata:
+    cwe:
+    - CWE-863
+    category: security
+    confidence: MEDIUM
+    references:
+    - https://github.com/WRG-11/mcp-objauthz-lab#scenario-s17--token-issued-for-another-service
+    - https://github.com/advisories/GHSA-hvvp-67p3-j379
+- id: mcp-token-audience-not-checked-py
+  languages:
+  - python
+  severity: WARNING
+  message: "A token is verified against an identity provider's keys, and nobody asks which service it was issued for. When the provider serves more than one application, a token sent to any of them opens this server too. Pass audience=, or compare the `aud` claim with this server's own identifier. CWE-863 -- see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s17--token-issued-for-another-service"
+  pattern-either:
+  - patterns:
+    - pattern: 'jwt.decode($TOKEN, $KEY, ..., options={..., "verify_aud": False, ...}, ...)'
+    # The key was looked up in a provider's key set.
+    - pattern-inside: |
+        $FOUND = $CLIENT.get_signing_key_from_jwt(...)
+        ...
+    - pattern-not-inside: |
+        $CLAIMS = jwt.decode(...)
+        ...
+        if <... $CLAIMS.get("aud", ...) ...>:
+            ...
+    - pattern-not-inside: |
+        $CLAIMS = jwt.decode(...)
+        ...
+        if <... $CLAIMS["aud"] ...>:
+            ...
+  - patterns:
+    - pattern: JWTVerifier(..., jwks_uri=$URI, ...)
+    - pattern-not: JWTVerifier(..., audience=$AUD, ...)
+  metadata:
+    cwe:
+    - CWE-863
+    category: security
+    confidence: MEDIUM
+    references:
+    - https://github.com/WRG-11/mcp-objauthz-lab#scenario-s17--token-issued-for-another-service
+    - https://github.com/advisories/GHSA-w4fh-qvv9-3v23

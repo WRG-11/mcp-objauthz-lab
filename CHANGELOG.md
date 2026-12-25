@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directly or through a local; it only knew `path.resolve` in between. It now follows
   the argument to the read, and reports there instead of at the `resolve` line.
 - Both servers read the scenario toggles through `src/modes.js` instead of a copy
-  each, and the HTTP server's startup line states all fifteen. It said "S1..S9
+  each, and the HTTP server's startup line states every one. It said "S1..S9
   default vuln" when they were fixed.
 - `solutions/s7.md` showed another note's title, and `solutions/s11.md` said the
   vulnerable branch falls back to `session.userId` over stdio; it is
@@ -70,6 +70,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- S18, an MCP session continued by another user (`src/http-server.js`,
+  `note_list_session`, `LAB_S18`, CWE-639). The HTTP server now keeps one MCP session
+  per client instead of one for everybody. It follows published advisories in two
+  MCP SDKs.
+- `mcp-session-continued-without-owner-check` (WARNING) for S18.
+- S17, a token that was issued for another service is accepted (`note_list_signed`,
+  `LAB_S17`, CWE-863). `src/identity.js` plays an identity provider that signs for two
+  services. It follows two published advisories. `jose`, which the MCP SDK already
+  installs, is now a direct dependency.
+- `mcp-token-audience-not-checked` and its Python sibling (WARNING) for S17.
+- S16, an HTTP endpoint that never asks who is calling and a tool that works with
+  the server's own access (`workspace_report`, `LAB_S16`, CWE-306). It follows three
+  published advisories. Under `LAB_S16=fixed` the HTTP server answers 401 without a
+  known bearer token.
+- `mcp-http-endpoint-without-authentication` and its Python sibling (WARNING) for S16.
 - S14, a key without the write scope still links and unlinks notes
   (`collection_add_note`, `collection_remove_note`, `LAB_S14`), and S15, a read-only
   key gets a stored provider key back in clear text (`integration_get`, `LAB_S15`).

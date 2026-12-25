@@ -9,11 +9,11 @@ code, not just this lab's.
 ## What's here
 
 [`semgrep/mcp-object-authz.yml`](semgrep/mcp-object-authz.yml) — 21
-[Semgrep](https://semgrep.dev) rules covering the shapes from the fifteen lab
+[Semgrep](https://semgrep.dev) rules covering the shapes from the eighteen lab
 scenarios. Twelve of the twenty-two run against **Python as well as
 JavaScript/TypeScript**: three shared rules declare both, and nine `-py`
 siblings carry the shapes whose JavaScript spelling cannot parse as Python
-(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, and one rule covers a stored secret in a tool result, for 52 rules across the `detection/semgrep/` directory. The table lists all of them:
+(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, one rule covers a stored secret in a tool result, two cover an HTTP endpoint without authentication, two cover a token whose audience is not checked, and one covers a session continued without an owner check, for 57 rules across the `detection/semgrep/` directory. The table lists all of them:
 
 | Rule id | Scenario(s) | Pattern |
 |---|---|---|
@@ -64,6 +64,11 @@ siblings carry the shapes whose JavaScript spelling cannot parse as Python
 | `mcp-wildcard-sentinel-scope-bypass-swift` | S4 (Swift) | `"*"`/`"all"` sentinel bypasses scope filtering with no role check; **hardened: requires authz bypass context** |
 | `mcp-unscoped-query-object-fetch-swift` | S7 (Swift) | `find(id)` / `query(\.id == id).first()` with no tenant key; **WARNING** |
 | `mcp-tool-returns-stored-secret` | S15 (JS/TS) | a tool result names a secret field and gives its value (`ok({ apiKey: row.apiKey })`). **WARNING**: returning the whole row (`ok(row)`) is missed, and a tool that shows a new key once is a false alarm unless its name says `create`, `generate`, `rotate`, `issue` or `mint` |
+| `mcp-http-endpoint-without-authentication` | S16 (JS/TS) | an HTTP handler passes the request to the MCP transport and neither reads a credential, calls a named check nor refuses with 401. WARNING: a gateway or a middleware in another file may do it |
+| `mcp-http-endpoint-without-authentication-py` | S16 (Python) | `FastMCP(...)` built without `auth=`/`token_verifier=` and run over HTTP on a host other than loopback. WARNING, same reason |
+| `mcp-token-audience-not-checked` | S17 (JS/TS) | `jwtVerify` with a provider's key set (`createRemoteJWKSet`, `createLocalJWKSet`) and no `audience`, and the `aud` claim is not compared afterwards. Silent for a token signed with the server's own secret |
+| `mcp-token-audience-not-checked-py` | S17 (Python) | PyJWT with `"verify_aud": False` on a key from a provider's key set, or FastMCP's `JWTVerifier(jwks_uri=...)` without `audience=` |
+| `mcp-session-continued-without-owner-check` | S18 (JS/TS) | a session is looked up by the `Mcp-Session-Id` header and given the request, in a handler that knows its caller, with no refusal that compares the two. Silent on a server that authenticates nobody |
 | `mcp-client-path-file-read-js` | CWE-22 (JS/TS) | a path argument of an MCP tool is read, directly or through a local, without a refusing comparison with a root directory. `path.basename`, `path.relative` and a helper named for the check count as confinement. Outside a tool only `path.resolve(filePath)` followed by an awaited read counts. WARNING, review the path's origin: a local tool may be meant to read any file of its user |
 | `mcp-client-id-path-write-py` | CWE-22 (Python) | a caller-named identifier reaches a filesystem write path; WARNING |
 | `mcp-dynamic-code-exec-py` | CWE-94 (Python) | a source-code variable reaches `exec` or `eval`; WARNING |
@@ -81,7 +86,7 @@ PascalCase/camelCase casing, `:=` short declarations) doesn't parse as
 JavaScript or Python, and a rule with an unparseable pattern silently stops
 matching in *every* language it declares.
 
-Three of the fifteen scenarios are covered (S1, S2, S7); the honest gap is S7
+Three of the eighteen scenarios are covered (S1, S2, S7); the honest gap is S7
 itself — Go's most common unscoped-fetch shape is a raw SQL string
 (`db.QueryRow("SELECT ... WHERE id = $1", id)`), and a tenant key's absence
 inside a string literal isn't something Semgrep can reliably see. The rule
@@ -217,7 +222,9 @@ ruleset against it, measured 2026-10-28 with semgrep 1.182.1 (a scenario
 counts when a rule reports a line inside the handler its toggle gates): **9
 of the 13 there were then flagged (S2, S4, S6, S7, S8, S9, S10, S11, S13). S1, S3, S5
 and S12 are missed.** S14 and S15 were added on 2026-12-24, and a
-scan of the same source that day flags S15 as well: 10 of the 15 scenarios. S14 has
+scan of the same source that day flags S15 as well. S16 followed on 2026-12-25 and is missed: its check sits behind the
+toggle too. S17, added the same day, is flagged. S18, also that day, is missed for the
+same reason as S16. That makes 11 of the 18 scenarios. S14 has
 no rule; see below. S1 and S5 have their guard call behind the toggle; S3
 and S12 have their per-item scope filter in the fixed branch of a toggle
 ternary, and the batch rule is silent when such a filter exists. Two earlier
@@ -299,6 +306,62 @@ object, and both are client options, so silence is right. With no finding to jud
 the rule's precision on real code is unknown. Its two known limits are marked in
 [`tool-returns-stored-secret.js`](semgrep/fixtures/tool-returns-stored-secret.js).
 
+### What the S16 rules see
+
+`mcp-http-endpoint-without-authentication` asks three things of a route or a
+`createServer` handler that passes a request to an MCP transport: does it read the
+`authorization` header, call something named for authentication, or refuse with 401?
+A middleware named for authentication earlier in the same file also counts, and so
+does a server bound to `127.0.0.1` in so many words.
+
+Measured on 2026-12-25 with semgrep 1.190.0. Of 10,121 files in 54 public
+repositories, 19 call an MCP transport or build a FastMCP server. The rule reports
+5 handlers in 3 of them. All 5 really ask for no caller, and all 3 files belong to
+demo or test servers. The Python rule reports nothing there, so its precision on
+real code is unknown.
+
+Known limits:
+
+- A gateway or a middleware in another file is invisible, so the finding is a
+  question, not a verdict.
+- `FastMCP(auth=provider)` counts as authenticated even when `provider` is `None`
+  by default, which is how one published server was exposed.
+- A handler defined elsewhere (`app.post("/mcp", handler)`) is not read.
+- `app.post("/mcp", limiter, handler)` is not reported: anything between the path
+  and the handler may be the guard.
+
+### What the S17 rules see
+
+Measured on 2026-12-25 with semgrep 1.190.0. Of 10,121 files in 54 public
+repositories, 12 verify a JWT with one of the calls the rules read. The JavaScript
+rule reports one call, and it is no false alarm: nothing near it reads the claim. The
+Python rule reports nothing there, so its precision on real code is unknown.
+
+Most of the other calls verify a token the server signed itself, with its own
+secret. No other service can have received such a token, and the rule leaves them
+alone. That is why it asks for a key set.
+
+Known limits: a key set that arrives through a helper (`await keysFor(kid)`), options
+built elsewhere (`jwtVerify(token, JWKS, options)`), and other JWT libraries are not
+read. A provider that serves only one application has no second audience, and the
+finding is then harmless.
+
+### What the S18 rule sees
+
+Measured on 2026-12-25 with semgrep 1.190.0. Of 10,121 files in 54 public
+repositories, 7 mention the session header and hand a request to an MCP transport.
+The rule reports nothing in them. All 7 were read: two authenticate the caller and
+compare the session's owner, and the others authenticate nobody in that file or
+never look a session up by the header. So the silence is right, and the rule's
+precision on real code is unknown.
+
+The rule stays silent on a server that authenticates nobody. There is no owner to
+compare with, and the S16 rule asks that question.
+
+Known limits: the lookup and the hand-over must be in one handler, `!=` is not read as
+a comparison, and a refusal in a helper counts only if the session or its owner is
+passed to it.
+
 ### Checks that are there and do not work
 
 A handler can contain a check that protects nothing. What the S1 rule
@@ -329,13 +392,17 @@ guard fixes, and what timed out is not measured. Every finding was read by hand.
 
 | Rule | Findings | Wrong | After narrowing |
 |---|---|---|---|
-| `mcp-missing-object-authz-check` (S1) | 1 | 1 | not changed |
+| `mcp-missing-object-authz-check` (S1) | 1 | 1 | 2, both wrong |
 | `mcp-batch-resolve-missing-per-item-scope-filter` (S3) | 25 | 25 | 2, both wrong |
 | `mcp-wildcard-sentinel-scope-bypass` (S4) | 20 | 20 | 0 |
 
+The S1 rule was not narrowed. A later change taught it more spellings, and that added
+one false alarm: an id from the server's own record, in a function that checks the
+conversation's owner first. Found on 2026-12-25, when the same files were scanned again.
+
 The wrong ones were mostly interface code, name lookups and constant lists. None was
-in a file that registers MCP tools. The last column was measured on the 33 files that
-had findings. The new conditions only remove findings, so a file that was scanned
+in a file that registers MCP tools. For S3 and S4 the last column was measured on the 33 files that
+had findings. Their new conditions only remove findings, so a file that was scanned
 without one cannot gain one. It is unknown whether these repositories hold a real case, so the table says
 nothing about what the rules miss.
 

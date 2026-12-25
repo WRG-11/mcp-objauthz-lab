@@ -13,7 +13,8 @@
 // checks — except S7, which uses neither: its authorization IS the tenant
 // key inside a scoped query, and the bug is leaving that key out. S14 and
 // S15 ask a different question, "may this KEY do this?", which requireScope()
-// answers. See src/tools.js.
+// answers. S16 comes before all of them: nobody asked who is calling.
+// See src/tools.js.
 
 /** Raised when a token is unknown / the session cannot be established. */
 export class AuthnError extends Error {}
@@ -57,6 +58,16 @@ export function resolveSession(store, token) {
     role:     user.role ?? "user",
     scopes:   [...key.scopes],
   };
+}
+
+/**
+ * The session behind an HTTP request's `Authorization: Bearer <token>` header.
+ * The per-call `token` argument is this lab's shortcut; a real HTTP server asks
+ * here, once, before any tool runs. S16 is about a server that does not ask.
+ */
+export function sessionFromHeaders(store, headers) {
+  const [, token] = /^Bearer (\S+)$/i.exec(headers?.authorization ?? "") ?? [];
+  return resolveSession(store, token);
 }
 
 /**

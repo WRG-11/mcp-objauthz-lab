@@ -23,7 +23,7 @@ const SEED_KEY = "lab-not-a-real-key-acme";
 /** Every scenario fixed except the ones named in `vuln`. */
 function lab(...vuln) {
   const modes = Object.fromEntries(
-    Array.from({ length: 15 }, (_, i) => [`s${i + 1}`, vuln.includes(`s${i + 1}`) ? "vuln" : "fixed"]),
+    Array.from({ length: 18 }, (_, i) => [`s${i + 1}`, vuln.includes(`s${i + 1}`) ? "vuln" : "fixed"]),
   );
   const handlers = new Map();
   const store = createStore();

@@ -1,6 +1,6 @@
 # Challenges
 
-Fifteen independent BOLA scenarios, each runnable in under 5 minutes.
+Eighteen independent BOLA scenarios, each runnable in under 5 minutes.
 Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 
 | # | File | Pattern | Difficulty |
@@ -20,24 +20,27 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 | S13 | [s13.md](s13.md) | JWT/token scope confusion — token's scope/aud claim vs actual permissions mismatch | Intermediate |
 | S14 | [s14.md](s14.md) | Narrow key still writes: a relationship write that skips the key's scope | Intermediate |
 | S15 | [s15.md](s15.md) | Stored secret read back: one field too many in a permitted read | Beginner–Intermediate |
+| S16 | [s16.md](s16.md) | Anonymous endpoint: an HTTP server that never asks who is calling | Beginner |
+| S17 | [s17.md](s17.md) | Token issued for another service: the audience claim is never read | Intermediate |
+| S18 | [s18.md](s18.md) | Session continued by another user: the session id is taken as proof of who is asking | Intermediate |
 
 ## Ground rules
 
 - Each challenge runs the server on your machine, with no third party: over stdio,
-  or over HTTP on `127.0.0.1` for S10 and S11.
+  or over HTTP on `127.0.0.1` for S10, S11, S16 and S18.
 - Use any MCP client (the included `poc/exploit.js`, Claude Desktop, Cursor, etc.).
 - Do not modify server source; only change env vars and tool/resource arguments.
-- The toggles are independent: setting `LAB_S2` never changes S1/S3/S4/S5/S6/S7/S8/S9/S10/S11/S12/S13/S14/S15.
+- The toggles are independent: setting `LAB_S2` never changes S1/S3/S4/S5/S6/S7/S8/S9/S10/S11/S12/S13/S14/S15/S16/S17/S18.
 - **But every scenario defaults to `vuln` when its variable is unset**, so
   "independent" is not "off". Each challenge's Setup block therefore pins the
-  other fourteen to `fixed`. Run the bare `LAB_S2=vuln node src/server.js` and all
-  fifteen bugs are live at once: as an ordinary user you can reach another org's
+  other seventeen to `fixed`. Run the bare `LAB_S2=vuln node src/server.js` and all
+  eighteen bugs are live at once: as an ordinary user you can reach another org's
   data through many different tools/resources, which makes S1 ("find the one
   tool") unanswerable and turns the rest into guess-which-one-was-meant.
 
 ## How to interact with the server
 
-Except for S10 and S11, which use the HTTP server (see their Setup), the lab uses
+Except for S10, S11, S16 and S18, which use the HTTP server (see their Setup), the lab uses
 the stdio transport. The easiest way to call tools interactively is
 to wire it into an MCP host (Claude Desktop, Cursor) or write a small client
 using `@modelcontextprotocol/sdk`. See `poc/exploit.js` for a working example.
@@ -50,7 +53,7 @@ Quick Claude Desktop config (`claude_desktop_config.json`):
     "objauthz-lab": {
       "command": "node",
       "args": ["/absolute/path/to/mcp-objauthz-lab/src/server.js"],
-      "env": { "LAB_MODE": "vuln", "LAB_S2": "vuln", "LAB_S3": "vuln", "LAB_S4": "vuln", "LAB_S5": "vuln", "LAB_S6": "vuln", "LAB_S7": "vuln", "LAB_S8": "vuln", "LAB_S9": "vuln", "LAB_S10": "vuln", "LAB_S11": "vuln", "LAB_S12": "vuln", "LAB_S13": "vuln", "LAB_S14": "vuln", "LAB_S15": "vuln" }
+      "env": { "LAB_MODE": "vuln", "LAB_S2": "vuln", "LAB_S3": "vuln", "LAB_S4": "vuln", "LAB_S5": "vuln", "LAB_S6": "vuln", "LAB_S7": "vuln", "LAB_S8": "vuln", "LAB_S9": "vuln", "LAB_S10": "vuln", "LAB_S11": "vuln", "LAB_S12": "vuln", "LAB_S13": "vuln", "LAB_S14": "vuln", "LAB_S15": "vuln", "LAB_S16": "vuln", "LAB_S17": "vuln", "LAB_S18": "vuln" }
     }
   }
 }
