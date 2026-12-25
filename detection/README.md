@@ -224,7 +224,9 @@ of the 13 there were then flagged (S2, S4, S6, S7, S8, S9, S10, S11, S13). S1, S
 and S12 are missed.** S14 and S15 were added on 2026-12-24, and a
 scan of the same source that day flags S15 as well. S16 followed on 2026-12-25 and is missed: its check sits behind the
 toggle too. S17, added the same day, is flagged. S18, also that day, is missed for the
-same reason as S16. That makes 11 of the 18 scenarios. S14 has
+same reason as S16. That makes 11 of the 18 scenarios. S6 is
+now reported by the S2 rule alone: the S6 rule takes the handler's key-scope check for a
+check of the destination. S14 has
 no rule; see below. S1 and S5 have their guard call behind the toggle; S3
 and S12 have their per-item scope filter in the fixed branch of a toggle
 ternary, and the batch rule is silent when such a filter exists. Two earlier

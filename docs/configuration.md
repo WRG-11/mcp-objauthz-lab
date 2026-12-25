@@ -29,6 +29,7 @@ The HTTP server (`src/http-server.js`, used by S10, S11, S16 and S18) also reads
 |---|---|---|
 | `PORT` | `3010` | Port it listens on |
 | `HOST` | `127.0.0.1` | Address it binds. Change it only if a non-loopback listener is intentional: the server is vulnerable by default |
+| `ALLOWED_HOSTS` | none | More names a client reaches it by, separated by commas and without a port. `localhost`, `127.0.0.1`, `[::1]` and the address in `HOST` always work |
 
 Run all scenarios in their fixed state:
 
@@ -55,6 +56,12 @@ server is a teaching transport whose MCP sessions never expire. It authenticates
 its endpoint only under `LAB_S16=fixed` and compares a session's owner only under
 `LAB_S18=fixed`. Treat its per-call synthetic token as lab input, not as a
 production authentication design.
+
+In every build the HTTP server answers 403 to a request whose `Host` is not one of
+its own names, or whose `Origin` is another site. Without that, a web page you visit
+could point its own domain at `127.0.0.1` (DNS rebinding) and use the lab through your
+browser. In a container (`HOST=0.0.0.0`) `localhost` works on any published port; a
+client that uses a container or machine name needs that name in `ALLOWED_HOSTS`.
 
 A local single-user `stdio` process may accept a caller-supplied `memberId`
 without creating a cross-user exploit, because there is only one local caller.

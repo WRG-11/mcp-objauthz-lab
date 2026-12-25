@@ -1,4 +1,4 @@
-// S14 and S15: a key with a narrow scope, and a stored secret that is read back.
+// Key scopes, S14 and S15: a key with a narrow scope, and a stored secret that is read back.
 //
 // The PoC runs the two four-row tables end to end. These tests call the same
 // handlers without a transport, so they can also cover what the tables leave
@@ -19,6 +19,7 @@ const BOB = "bob-token"; // org Globex
 const ACME = "c_acme_1";
 const GLOBEX = "c_globex_1";
 const SEED_KEY = "lab-not-a-real-key-acme";
+const NOTE_WRITERS = ["note_create", "note_update", "note_delete", "note_create_in_org", "note_create_limited"];
 
 /** Every scenario fixed except the ones named in `vuln`. */
 function lab(...vuln) {
@@ -36,7 +37,7 @@ function lab(...vuln) {
     const res = await handlers.get(name)(args, {});
     return { denied: Boolean(res.isError), text: res.content[0].text };
   };
-  return { call, store };
+  return { call, store, names: [...handlers.keys()] };
 }
 
 // ── requireScope() and the sessions ────────────────────────────────────────
@@ -61,29 +62,94 @@ test("the four original tokens keep every scope", () => {
   const store = createStore();
   for (const token of ["alice-token", "bob-token", "carol-token", "dana-token"]) {
     const { scopes } = resolveSession(store, token);
-    assert.ok(scopes.includes("collections:write") && scopes.includes("integrations:write"), token);
+    assert.ok(["notes:write", "collections:write", "integrations:write"].every((s) => scopes.includes(s)), token);
   }
 });
 
 // No key lacks a read scope, so a dropped read check changes no reply. Read the
-// source instead: each one has to name the scope it needs.
-test("every collection and integration tool names the scope it needs", () => {
-  const source = readFileSync(new URL("../src/tools.js", import.meta.url), "utf8");
-  const blocks = new Map(
-    source.split("server.registerTool(").slice(1).map((block) => [block.match(/"(\w+)"/)[1], block]),
-  );
+// source instead: right after it learns who holds the key, each tool asks for a scope.
+test("every tool that takes a key names the scope it needs", () => {
+  const source = readFileSync(new URL("../src/tools.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const blocks = source.split(/server\.register(?:Tool|Resource)\(/).slice(1);
   const needs = {
-    collection_get: "collections:read",
-    collection_update: "collections:write",
-    collection_add_note: "collections:write",
-    collection_remove_note: "collections:write",
-    integration_get: "integrations:read",
-    integration_set_key: "integrations:write",
+    "notes:read": ["note", "note_list", "note_get", "note_search", "note_batch_get", "note_export", "note_admin_get",
+      "note_get_by_query", "note_share_prepare", "note_share_redeem", "note_get_scoped", "note_batch_resolve",
+      "note_get_by_token_scope", "note_list_session"],
+    "notes:write": NOTE_WRITERS,
+    "collections:read": ["collection_get"],
+    "collections:write": ["collection_update", "collection_add_note", "collection_remove_note"],
+    "integrations:read": ["integration_get"],
+    "integrations:write": ["integration_set_key"],
+    // Who am I; S16's report, which takes no key; a sign-in that hands out no more than
+    // reading; S17's list, which takes a signed token instead of a key.
+    none: ["whoami", "workspace_report", "identity_sign_in", "note_list_signed"],
   };
-  const scoped = [...blocks.keys()].filter((name) => /^(collection|integration)_/.test(name));
-  assert.deepEqual(scoped.sort(), Object.keys(needs).sort());
-  for (const [name, scope] of Object.entries(needs)) {
-    assert.ok(blocks.get(name).includes(`requireScope(session, "${scope}")`), name);
+  const found = Object.fromEntries(Object.keys(needs).map((scope) => [scope, []]));
+  for (const block of blocks) {
+    const name = block.match(/"(\w+)"/)[1];
+    const asked = [...block.matchAll(/requireScope\((?:session|sessionOwner), "([\w:]+)"\)/g)].map((m) => m[1]);
+    assert.ok(asked.length <= 1, name);
+    found[asked[0] ?? "none"].push(name);
+    if (asked.length === 1 && name !== "note_list_session") {
+      assert.match(block, /= resolveSession\(store, token\);\n *(?:if \(modes\.s14 === "fixed"\) )?requireScope\(/, name);
+    }
+  }
+  for (const [scope, names] of Object.entries(needs)) assert.deepEqual(found[scope].sort(), [...names].sort(), scope);
+});
+
+// ── the scopes on notes ─────────────────────────────────────────────────────
+// Not a scenario: with every toggle fixed, a key without a write scope writes nothing.
+
+/** Arguments that make every tool do its work for Alice. */
+const GRANT = Buffer.from(JSON.stringify({ noteId: "n_acme_1" })).toString("base64url");
+const ARGS = {
+  note_get: { id: "n_acme_1" }, note_create: { title: "t" }, note_update: { id: "n_acme_1", body: "changed" },
+  note_delete: { id: "n_acme_1" }, note_search: { q: "" }, note_batch_get: { ids: ["n_acme_1"] },
+  note_admin_get: { id: "n_acme_1" }, note_create_in_org: { title: "t" }, note_get_by_query: { id: "n_acme_1" },
+  note_share_prepare: { id: "n_acme_1" }, note_share_redeem: { grant: GRANT }, note_create_limited: { title: "t" },
+  note_batch_resolve: { ids: ["n_acme_1"] }, collection_get: { id: ACME }, collection_update: { id: ACME, title: "changed" },
+  collection_add_note: { id: ACME, note_id: "n_acme_2" }, collection_remove_note: { id: ACME, note_id: "n_acme_1" },
+  integration_get: { id: "i_acme_1" }, integration_set_key: { id: "i_acme_1", api_key: "changed" },
+  identity_sign_in: { service: "notes" },
+};
+const contents = (store) => JSON.stringify([store.listAllNotes(), ["c_acme_1", "c_globex_1"].map(store.getCollection),
+  ["i_acme_1", "i_globex_1"].map(store.getIntegration)]);
+
+test("a read-only key changes nothing through any tool, a write key through nine", async () => {
+  const names = lab().names;
+  assert.ok(names.length > 20);
+  for (const [token, expected] of [
+    [NARROW, []],
+    [WRITE, [...NOTE_WRITERS, "collection_update", "collection_add_note", "collection_remove_note", "integration_set_key"]],
+  ]) {
+    const wrote = [];
+    for (const name of names) {
+      const { call, store } = lab();
+      const before = contents(store);
+      const res = await call(name, { token, ...ARGS[name] });
+      if (contents(store) !== before) wrote.push(name);
+      if (token === NARROW && NOTE_WRITERS.includes(name)) assert.match(res.text, /does not carry the scope 'notes:write'/, name);
+    }
+    assert.deepEqual(wrote.sort(), expected.sort());
+  }
+});
+
+test("the read-only key is refused the note writers in every vulnerable build too", async () => {
+  const all = Array.from({ length: 18 }, (_, i) => `s${i + 1}`);
+  for (const name of NOTE_WRITERS) {
+    const { call, store } = lab(...all);
+    const before = contents(store);
+    assert.ok((await call(name, { token: NARROW, ...ARGS[name] })).denied, name);
+    assert.equal(contents(store), before, name);
+  }
+});
+
+test("a key without a scope is told so before it learns whether the note exists", async () => {
+  const { call } = lab();
+  for (const name of ["note_update", "note_delete"]) {
+    const [there, missing] = [await call(name, { token: NARROW, id: "n_acme_1", body: "x" }), await call(name, { token: NARROW, id: "n_none", body: "x" })];
+    assert.ok(there.denied, name);
+    assert.equal(there.text, missing.text, name);
   }
 });
 

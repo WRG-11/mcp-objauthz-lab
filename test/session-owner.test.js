@@ -13,7 +13,7 @@ const HTTP_SERVER = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "
 
 async function withServer(port, env, fn) {
   const proc = spawn(process.execPath, [HTTP_SERVER], {
-    env: { ...process.env, ...env, PORT: String(port) },
+    env: { ...process.env, ...env, HOST: "127.0.0.1", PORT: String(port) },
     stdio: ["ignore", "ignore", "pipe"],
   });
   try {

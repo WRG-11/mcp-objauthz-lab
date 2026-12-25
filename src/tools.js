@@ -119,6 +119,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       return ok(store.listNotesByOrg(session.orgId));
     }),
   );
@@ -132,6 +133,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, id }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       const note = store.getNote(id);
       if (!note || note.orgId !== session.orgId) unavailable();
       return ok(note);
@@ -151,6 +153,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, title, body }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:write");
       const note = store.createNote({
         orgId: session.orgId,
         ownerId: session.userId,
@@ -170,6 +173,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, id, body }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:write");
       const note = store.getNote(id);
       if (!note || note.orgId !== session.orgId) unavailable();
       return ok(store.updateNote(id, { body }));
@@ -192,6 +196,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, id }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:write");
       const note = store.getNote(id);
       if (!note) notFound(id);
       if (modes.s1 === "fixed") requireOrgAccess(session, note); // <-- THE FIX (absent in vuln mode)
@@ -224,6 +229,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, q, org_id }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       // S2 vuln: trust caller-supplied org_id if present.
       // S2 fixed: always use session.orgId (org_id ignored).
       const effectiveOrgId =
@@ -255,6 +261,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, ids }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       const resolved = ids.map((id) => store.getNote(id)).filter(Boolean);
       // S3 vuln: return all resolved notes with no org check.
       // S3 fixed: filter to caller's org before returning.
@@ -289,6 +296,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, org_id }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       // S4 vuln: honor sentinel values from any caller.
       // S4 fixed: ignore org_id entirely; always export caller's own org.
       if (modes.s4 === "vuln" && (org_id === "*" || org_id === "all")) {
@@ -323,6 +331,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, id }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       if (modes.s5 === "fixed") requireAdminRole(session); // <-- THE FIX (absent in vuln mode)
       const note = store.getNote(id);
       if (!note) notFound(id);
@@ -361,6 +370,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, org_id, title, body }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:write");
       // S6 vuln: trust caller-supplied org_id as the creation target.
       // S6 fixed: always create inside session.orgId (org_id ignored).
       const targetOrgId =
@@ -404,6 +414,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, id }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       const note =
         modes.s7 === "vuln"
           ? store.findNoteBy({ id })
@@ -445,6 +456,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, id }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       const note = store.getNote(id);
       if (!note) notFound(id);
       requireOrgAccess(session, note); // correctly authorized — prepare is not the bug
@@ -463,6 +475,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, grant }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       const decoded = JSON.parse(
         Buffer.from(grant, "base64url").toString("utf8"),
       );
@@ -510,6 +523,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     async (uri, { token, orgId, noteId }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       // S8 vuln:  scope comes from the URI segment the caller wrote.
       // S8 fixed: scope comes from the session; the URI segment is ignored.
       const scope = modes.s8 === "vuln" ? orgId : session.orgId;
@@ -561,6 +575,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token }, extra) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       // S10 vuln: trust the client-supplied X-Org-Id header as the scope.
       // S10 fixed: ignore the header; always use session.orgId.
       const headerOrg = extra?.requestInfo?.headers?.["x-org-id"];
@@ -594,6 +609,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, title, body }, extra) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:write");
       // S11 vuln: quota keyed on X-Forwarded-For header (client-controlled).
       // S11 fixed: quota keyed on session (server-trusted).
       // Test-only: allow x-test-xff header to override x-forwarded-for for PoC testing
@@ -644,6 +660,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, ids }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       const resolved = ids.map((id) => store.getNote(id)).filter(Boolean);
       // S12 vuln: return all resolved notes with no per-item org check.
       // S12 fixed: filter each resolved note to caller's org before returning.
@@ -682,6 +699,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async ({ token, scope }) => {
       const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
       // S13 vuln: trust the caller-supplied scope claim (from token's aud/scope) as the authorization scope.
       // S13 fixed: always use session.orgId (server-trusted); ignore token's scope claim.
       const effectiveOrgId =
@@ -914,6 +932,7 @@ export function registerTools(server, store, modes, sessionOwner = null) {
     },
     guard(async () => {
       if (!sessionOwner) throw new AuthnError("this session was opened without a user");
+      requireScope(sessionOwner, "notes:read");
       return ok(store.listNotesByOrg(sessionOwner.orgId));
     }),
   );

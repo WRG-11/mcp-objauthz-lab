@@ -25,8 +25,8 @@ export class AuthzError extends Error {}
 /** Raised when the requested object id does not exist. */
 export class NotFoundError extends Error {}
 
-const READ_SCOPES = ["collections:read", "integrations:read"];
-const ALL_SCOPES = [...READ_SCOPES, "collections:write", "integrations:write"];
+const READ_SCOPES = ["notes:read", "collections:read", "integrations:read"];
+const ALL_SCOPES = [...READ_SCOPES, "notes:write", "collections:write", "integrations:write"];
 
 // token -> the (server-trusted) user it authenticates as, and what the key may do.
 const TOKENS = new Map([
@@ -35,7 +35,8 @@ const TOKENS = new Map([
   ["carol-token", { userId: "u_carol", scopes: ALL_SCOPES }], // Carol, org Initech
   ["dana-token",  { userId: "u_dana",  scopes: ALL_SCOPES }], // Dana, org Platform Ops — the only real admin
   // A second key for Alice, the kind handed to an agent: same user, same org,
-  // no write scope. Only the collection and integration tools read scopes.
+  // no write scope. Every tool that takes a key asks for the scope it needs, in every
+  // build; the one check that is missing on purpose is S14's.
   ["alice-readonly-token", { userId: "u_alice", scopes: READ_SCOPES }],
 ]);
 
