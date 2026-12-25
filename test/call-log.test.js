@@ -131,20 +131,20 @@ test("the exploit list covers every scenario", () => {
   assert.deepEqual([...Object.keys(EXPLOITS), "s18"], Object.keys(FIXED));
 });
 
-for (const [id, calls] of Object.entries(EXPLOITS)) {
-  for (const state of ["vuln", "fixed"]) {
-    test(`${id} ${state}: one line per call`, async () => {
+test("every exploit leaves one line per call, and names another org where it crosses one", async () => {
+  for (const [id, calls] of Object.entries(EXPLOITS)) {
+    for (const state of ["vuln", "fixed"]) {
       const t = await lab({ modes: { ...FIXED, [id]: state } });
       for (const c of calls) await t.run(c);
-      assert.equal(t.lines.length, calls.length);
-      for (const l of t.lines) assert.match(l, /^\{[^\n]*\}\n$/);
+      assert.equal(t.lines.length, calls.length, `${id} ${state}`);
+      for (const l of t.lines) assert.match(l, /^\{[^\n]*\}\n$/, `${id} ${state}`);
       // S11 is about the quota, S14 and S15 about the caller's own records. In S17
       // the token names Alice, and the notes are hers.
       const crosses = state === "vuln" && !["s11", "s14", "s15", "s17"].includes(id);
-      assert.equal(t.records().some(foreign), crosses);
-    });
+      assert.equal(t.records().some(foreign), crosses, `${id} ${state}`);
+    }
   }
-}
+});
 
 test("eighteen ordinary calls write eighteen lines, and only the admin's names another org", async () => {
   const t = await lab();
