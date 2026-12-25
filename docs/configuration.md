@@ -27,7 +27,7 @@ Both servers write one JSON line per call:
 
 | Var | Default | Effect |
 |---|---|---|
-| `LAB_CALL_LOG` | stderr | File the [call log](../detection/README.md#the-call-log-and-three-sigma-rules) is appended to |
+| `LAB_CALL_LOG` | stderr | File the [call log](../detection/README.md#the-call-log-and-its-sigma-rules) is appended to |
 
 The HTTP server (`src/http-server.js`, used by S10, S11, S16 and S18) also reads:
 

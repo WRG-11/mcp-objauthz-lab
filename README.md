@@ -86,7 +86,7 @@ Requirements: Node.js 22 or later.
 
 ```bash
 npm install
-npm test    # 199 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
+npm test    # 208 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
 npm run poc # 66-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```

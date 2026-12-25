@@ -15,13 +15,19 @@
 // The caller is never the owner of the MCP session: over HTTP that stands next to
 // it as session_owner, because S18 is about the two being different.
 //
-// Never written: the token, the arguments, note text, environment values. A
-// caller can choose an org id (S6) or a quota key (S11), and a token can name any
+// S14 and S15 stay inside the caller's own org, so the line also says which scope a
+// write needed next to the scopes of the key, and whether a stored secret left. The
+// scope follows from the write itself: a tool that forgot the check would also have
+// forgotten to announce it.
+//
+// Never written: a stored secret or the name of the field it left in, the token, the
+// arguments, note text, environment values. A caller can choose an org id (S6) or a quota key (S11), and a token can name any
 // service, so those are written as they are only when the server knows them; see
 // label() and service().
 //
-// Blind spots: a record returned with neither an org nor an id the store knows
-// leaves no object_org. A call that is refused before a tool checks its token
+// Blind spots: a secret inside a longer text, or one that did not come through the
+// logged store, is not noticed. A read names no scope. A record returned with neither
+// an org nor an id the store knows leaves no object_org. A call that is refused before a tool checks its token
 // (unknown tool, rejected arguments) names the caller only by the header. No line
 // at all is left by a request that never reaches a tool: one the HTTP endpoint
 // refuses (401, 404), or one the SDK rejects first (no tool name, a `task` field on
@@ -137,18 +143,35 @@ export function logCalls(server, store, sink = createSink(), sessionOwner = unde
     return found;
   };
 
+  /** Whether an answer carries one of `secrets` as a whole value or as a name. */
+  const carries = (result, secrets) => {
+    const found = (value) =>
+      typeof value === "string"
+        ? secrets.has(value)
+        : value !== null && typeof value === "object" && Object.entries(value).flat().some(found);
+    return (result.content ?? result.contents ?? []).some(({ text }) => {
+      if (found(text)) return true;
+      try {
+        return found(JSON.parse(text));
+      } catch {
+        return false; // returned() has put the error on the line
+      }
+    });
+  };
+
   const caller = ({ session, audience } = {}, headers) => {
     try {
-      const { userId, orgId, role = "user" } = session ?? sessionFromHeaders(store, headers);
+      const { userId, orgId, role = "user", scopes } = session ?? sessionFromHeaders(store, headers);
       return {
         caller_id: userId,
         caller_org: orgId,
         caller_role: role,
+        caller_scopes: scopes ? [...scopes].sort().join(",") || "none" : "unknown",
         ...(audience && { token_audience: service(audience) }),
       };
     } catch (err) {
       if (!(err instanceof AuthnError)) throw err;
-      return { caller_id: "anonymous", caller_org: "none", caller_role: "none" };
+      return { caller_id: "anonymous", caller_org: "none", caller_role: "none", caller_scopes: "none" };
     }
   };
 
@@ -179,7 +202,7 @@ export function logCalls(server, store, sink = createSink(), sessionOwner = unde
     if (!refused && !call.usedStore) failed.add("StoreNotUsed");
     const who = readable(
       () => caller(call.accepted, requestInfo?.headers),
-      { caller_id: "unknown", caller_org: "unknown", caller_role: "unknown" },
+      { caller_id: "unknown", caller_org: "unknown", caller_role: "unknown", caller_scopes: "unknown" },
     );
     const read = refused ? [] : returned(result, readable);
     const orgs = new Set([...call.written, ...read.map((r) => r.orgId)].map(label));
@@ -203,6 +226,8 @@ export function logCalls(server, store, sink = createSink(), sessionOwner = unde
       // object_shared goes with it even when false: in ES|QL a missing field makes
       // `not object_shared == true` null, and the rule would match nothing.
       ...(orgs.size > 0 && { object_org: [...orgs].sort().join(","), object_shared: shared }),
+      ...(call.needed.size > 0 && { needed_scope: [...call.needed].sort().join(",") }),
+      ...(!refused && { secret_returned: carries(result, call.secrets) }),
       ...(call.quotaKey !== undefined && { quota_key: label(call.quotaKey) }),
       ...(failed.size > 0 && { incomplete: [...failed].sort().join(",") }),
     };
@@ -216,7 +241,7 @@ export function logCalls(server, store, sink = createSink(), sessionOwner = unde
       return setRequestHandler(schema, handler);
     }
     return setRequestHandler(schema, async (request, extra) => {
-      const call = { written: new Set(), quotaKey: undefined, accepted: undefined, usedStore: false };
+      const call = { written: new Set(), needed: new Set(), secrets: new Set(), quotaKey: undefined, accepted: undefined, usedStore: false };
       let result;
       try {
         result = await current.run(call, () => handler(request, extra));
@@ -227,9 +252,17 @@ export function logCalls(server, store, sink = createSink(), sessionOwner = unde
     });
   };
 
-  const wrote = (record) => {
-    if (record) current.getStore()?.written.add(record.orgId);
+  const wrote = (record, scope) => {
+    const call = current.getStore();
+    if (record && call) {
+      call.written.add(record.orgId);
+      if (scope) call.needed.add(scope);
+    }
     return record;
+  };
+  // Kept only while the call runs, to be compared with its answer.
+  const keep = (secret) => {
+    if (secret) current.getStore()?.secrets.add(secret);
   };
   const logged = {
     ...store,
@@ -238,17 +271,23 @@ export function logCalls(server, store, sink = createSink(), sessionOwner = unde
       const call = current.getStore();
       if (call) call.accepted = { session, audience };
     },
-    createNote: (note) => wrote(store.createNote(note)),
-    updateNote: (id, patch) => wrote(store.updateNote(id, patch)),
+    createNote: (note) => wrote(store.createNote(note), "notes:write"),
+    updateNote: (id, patch) => wrote(store.updateNote(id, patch), "notes:write"),
     deleteNote: (id) => {
-      wrote(store.getNote(id));
+      wrote(store.getNote(id), "notes:write");
       return store.deleteNote(id);
     },
-    updateCollection: (id, patch) => wrote(store.updateCollection(id, patch)),
-    linkNote: (id, noteId) => wrote(store.linkNote(id, noteId)),
-    unlinkNote: (id, noteId) => wrote(store.unlinkNote(id, noteId)),
+    updateCollection: (id, patch) => wrote(store.updateCollection(id, patch), "collections:write"),
+    linkNote: (id, noteId) => wrote(store.linkNote(id, noteId), "collections:write"),
+    unlinkNote: (id, noteId) => wrote(store.unlinkNote(id, noteId), "collections:write"),
+    getIntegration: (id) => {
+      const integration = store.getIntegration(id);
+      keep(integration?.apiKey);
+      return integration;
+    },
     setIntegrationKey: (id, apiKey) => {
-      wrote(store.getIntegration(id));
+      wrote(store.getIntegration(id), "integrations:write");
+      keep(apiKey);
       return store.setIntegrationKey(id, apiKey);
     },
     getQuotaCount: (key) => {

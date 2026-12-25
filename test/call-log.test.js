@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { SignJWT } from "jose";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createStore } from "../src/store.js";
 import { registerTools } from "../src/tools.js";
 import { readModes } from "../src/modes.js";
@@ -19,6 +19,7 @@ import { resolveSession } from "../src/auth.js";
 import { issueToken, SERVICES } from "../src/identity.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ALL_SCOPES = "collections:read,collections:write,integrations:read,integrations:write,notes:read,notes:write";
 const FIXED = Object.fromEntries(Object.keys(readModes({})).map((id) => [id, "fixed"]));
 
 /** The lab's server with a log kept in memory. `write` replaces the file write. */
@@ -292,6 +293,8 @@ test("the store still works outside a call", async () => {
   const store = logCalls(server, createStore(), () => assert.fail("no call, no line"));
   assert.equal(resolveSession(store, A).userId, "u_alice");
   assert.equal(store.getQuotaCount("192.0.2.1"), 0);
+  assert.equal(store.updateCollection("c_acme_1", { title: "t" }).title, "t");
+  assert.equal(store.getIntegration("i_acme_1").id, "i_acme_1");
 });
 
 test("a signed token names the caller only after the server accepted it", async () => {
@@ -322,6 +325,9 @@ test("a line names the method, the tool, the caller and the org it touched", asy
     object_shared: false,
     session_owner: "u_alice",
     transport: "http",
+    caller_scopes: ALL_SCOPES,
+    needed_scope: "notes:write",
+    secret_returned: false,
   });
 });
 
@@ -505,6 +511,129 @@ test("two calls at once keep their own lines", async () => {
   );
 });
 
+// ── S14 and S15: the caller's own record, so the org says nothing ──────────
+const READ_ONLY = "alice-readonly-token";
+const READ_SCOPES = "collections:read,integrations:read,notes:read";
+
+test("S14: a write says which scope it needed, next to the scopes of the key", async () => {
+  const t = await lab({ modes: { ...FIXED, s14: "vuln" } });
+  await t.run(EXPLOITS.s14[0]);
+  await t.run(call("collection_remove_note", { token: READ_ONLY, id: "c_acme_1", note_id: "n_acme_2" }));
+  await t.run(call("collection_add_note", { token: A, id: "c_acme_1", note_id: "n_acme_2" }));
+  await t.run(call("collection_update", { token: A, id: "c_acme_1", title: "t" }));
+  await t.run(call("integration_set_key", { token: A, id: "i_acme_1", api_key: "k" }));
+  await t.run(call("collection_get", { token: READ_ONLY, id: "c_acme_1" }));
+  assert.deepEqual(t.records().map((r) => [r.needed_scope, r.caller_scopes]), [
+    ["collections:write", READ_SCOPES],
+    ["collections:write", READ_SCOPES],
+    ["collections:write", ALL_SCOPES],
+    ["collections:write", ALL_SCOPES],
+    ["integrations:write", ALL_SCOPES],
+    [undefined, READ_SCOPES],
+  ]);
+  // Fixed: nothing was written, so no scope was needed.
+  const u = await lab();
+  await u.run(EXPLOITS.s14[0]);
+  assert.deepEqual([u.records()[0].outcome, "needed_scope" in u.records()[0]], ["refused", false]);
+});
+
+test("every write to a note needs notes:write, also from a tool that forgot to ask", async () => {
+  const writes = [(s) => s.createNote({ orgId: "org_acme", ownerId: "u_alice", title: "t", body: "" }),
+    (s) => s.updateNote("n_acme_1", { body: "x" }), (s) => s.deleteNote("n_acme_1")];
+  for (const write of writes) {
+    const t = await lab({ extend: tool("forgot", (s) => { write(s); }) });
+    await t.run(call("forgot", {}, as(READ_ONLY)));
+    assert.deepEqual([t.records()[0].needed_scope, t.records()[0].caller_scopes], ["notes:write", READ_SCOPES], String(write));
+  }
+});
+
+test("a call that writes two kinds of record names both scopes, sorted", async () => {
+  const both = tool("both", (s) => { s.setIntegrationKey("i_acme_1", "k"); s.updateCollection("c_acme_1", { title: "t" }); });
+  const t = await lab({ extend: both });
+  await t.run(call("both", {}, as(READ_ONLY)));
+  assert.equal(t.records()[0].needed_scope, "collections:write,integrations:write");
+});
+
+test("a caller nobody named has no scopes, and one accepted without a list says unknown", async () => {
+  const t = await lab({ modes: { ...FIXED, s16: "vuln" } });
+  await t.run(EXPLOITS.s16[0]);
+  await t.run(call("note_list_signed", { access_token: notesToken }));
+  assert.deepEqual(t.records().map((r) => r.caller_scopes), ["none", "unknown"]);
+  const u = await lab({ extend: tool("no_scopes", (s) => { s.accepted({ userId: "u_alice", orgId: "org_acme", scopes: [] }); }) });
+  await u.run(call("no_scopes", {}));
+  assert.equal(u.records()[0].caller_scopes, "none");
+});
+
+test("S15: the line says whether a stored secret left, never which one", async () => {
+  const secret = "canary-stored-key";
+  const prepare = (store) => store.setIntegrationKey("i_acme_1", secret);
+  const read = call("integration_get", { token: A, id: "i_acme_1" });
+  for (const [state, expected] of [["vuln", true], ["fixed", false]]) {
+    const t = await lab({ modes: { ...FIXED, s15: state }, prepare });
+    const answer = await t.run(read);
+    assert.equal(JSON.stringify(answer).includes(secret), expected);
+    assert.equal(t.records()[0].secret_returned, expected);
+    assert.ok(!t.lines.join("").includes(secret) && !t.lines.join("").includes("apiKey"));
+  }
+  // However the answer is built: the whole row, another name, a list, a key of an
+  // object, plain text. The name could be the secret itself, so it is not written.
+  const shapes = {
+    row: (k, row) => JSON.stringify(row),
+    renamed: (k) => JSON.stringify({ a: { b: k } }),
+    list: (k) => JSON.stringify([1, null, [k]]),
+    as_name: (k) => JSON.stringify({ [k]: true }),
+    text: (k) => k,
+  };
+  for (const [name, shape] of Object.entries(shapes)) {
+    const t = await lab({ prepare, extend: (server, store) =>
+      server.registerTool(name, { description: name }, async () => {
+        const row = store.getIntegration("i_acme_1");
+        return { content: [{ type: "text", text: "{}" }, { type: "text", text: shape(row.apiKey, row) }] };
+      }) });
+    await t.run(call(name, {}, as(A)));
+    assert.equal(t.records()[0].secret_returned, true, name);
+    assert.ok(!t.lines.join("").includes(secret), name);
+  }
+});
+
+test("a secret counts when the call read it or set it, and only while the call runs", async () => {
+  const t = await lab({ prepare: (store) => store.setIntegrationKey("i_acme_1", "Acme launch checklist") });
+  // A note that happens to have the same text, before and after the key was read.
+  await t.run(call("note_get", { token: A, id: "n_acme_2" }));
+  await t.run(call("integration_get", { token: A, id: "i_acme_1" }));
+  await t.run(call("note_get", { token: A, id: "n_acme_2" }));
+  await t.run(call("integration_set_key", { token: A, id: "i_acme_1", api_key: "k" }));
+  assert.deepEqual(t.records().map((r) => r.secret_returned), [false, false, false, false]);
+  const echo = tool("echo", (s) => { s.setIntegrationKey("i_acme_1", "new"); return { stored: "new" }; });
+  const u = await lab({ extend: echo });
+  await u.run(call("echo", {}, as(A)));
+  assert.equal(u.records()[0].secret_returned, true);
+  // No key there, or an empty one, is no secret.
+  const none = tool("none", (s) => { s.getIntegration("i_none"); s.setIntegrationKey("i_acme_1", ""); return { text: "" }; });
+  const v = await lab({ extend: none });
+  await v.run(call("none", {}, as(A)));
+  assert.deepEqual([v.records()[0].secret_returned, v.records()[0].incomplete], [false, undefined]);
+});
+
+test("a secret in a resource or next to a null is seen, and an answer without content is not an error", async () => {
+  const t = await lab({ extend: (server, store) => {
+    server.registerResource("key", new ResourceTemplate("lab://{name}", { list: undefined }), {}, async (uri) => ({
+      contents: [{ uri: uri.href, text: JSON.stringify([null, store.getIntegration("i_acme_1").apiKey]) }],
+    }));
+    server.registerTool("empty", { description: "t" }, async () => { store.getOrg("x"); return { structuredContent: {} }; });
+  } });
+  await t.run({ uri: "lab://key" });
+  await t.run(call("empty", {}));
+  assert.deepEqual(t.records().map((r) => [r.secret_returned, r.incomplete]), [[true, undefined], [false, undefined]]);
+  assert.deepEqual(t.warnings, []);
+});
+
+test("a refused call does not say whether a secret left", async () => {
+  const t = await lab();
+  await t.run(call("integration_get", { token: B, id: "i_acme_1" }));
+  assert.deepEqual([t.records()[0].outcome, "secret_returned" in t.records()[0]], ["refused", false]);
+});
+
 // ── what may not stand in a line ───────────────────────────────────────────
 test("no token, argument, note text or environment value reaches the log", async () => {
   process.env.CALL_LOG_CANARY = "canary-env";
@@ -648,14 +777,31 @@ test("the cross-org rule leaves an admin out in the admin tool only", async () =
   ]);
 });
 
+test("the scope rule compares each scope a write can need", async () => {
+  const rule = readFileSync(join(ROOT, "detection/sigma/mcp-key-wrote-without-the-scope.yml"), "utf8");
+  const needed = new Set();
+  for (const write of Object.values(WRITES)) {
+    const t = await lab({ extend: tool("w", (s) => { write(s); }) });
+    await t.run(call("w", {}, as(A)));
+    if (t.records()[0].needed_scope) needed.add(t.records()[0].needed_scope);
+  }
+  const named = (field) => [...rule.matchAll(new RegExp(`^ {4}${field}\\|contains: "(.+)"`, "gm"))].map((m) => m[1]).sort();
+  assert.deepEqual(named("needed_scope"), [...needed].sort());
+  assert.deepEqual(named("caller_scopes"), [...needed].sort());
+  assert.match(rule, /condition: \(collections_needed and not collections_held\) or \(integrations_needed and not integrations_held\) or \(notes_needed and not notes_held\)\r?\n/);
+  const secret = readFileSync(join(ROOT, "detection/sigma/mcp-call-returned-a-stored-secret.yml"), "utf8");
+  assert.match(secret, /\n {4}secret_returned: true\r?\n {2}condition: selection\r?\n/);
+});
+
 test("the Sigma rules read only fields the log writes", async () => {
-  const t = await lab({ modes: { ...FIXED, s11: "vuln" } });
+  const t = await lab({ modes: { ...FIXED, s11: "vuln", s14: "vuln" } });
+  await t.run(EXPLOITS.s14[0]);
   await t.run(EXPLOITS.s11[0]);
   await t.run(call("note_list_signed", { access_token: notesToken }));
   const written = t.records().flatMap((r) => Object.keys(r));
   const dir = join(ROOT, "detection/sigma");
   const files = readdirSync(dir).filter((f) => f.endsWith(".yml"));
-  assert.equal(files.length, 3);
+  assert.equal(files.length, 5);
   for (const f of files) {
     const rule = readFileSync(join(dir, f), "utf8");
     // A field is named in a detection block, after fieldref, in group-by and in
