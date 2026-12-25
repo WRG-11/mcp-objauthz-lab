@@ -159,9 +159,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   detection measurement notes moved to `docs/` unchanged. The prose that stays
   is tightened. Every `## Scenario S<n>` heading stays in the README, so
   existing deep links keep working.
+- The README says on its first screen who the lab is for and that it must stay off a
+  reachable network. The full PoC output moved to `docs/poc-output.md`, and the tests
+  that hold it and the rows the README quotes read it there.
 - The README opens with the command that runs the PoC and two rows of its
-  output, copied from the expected-output block further down. A test fails
-  when an excerpt row is not in that block.
+  output, copied from the full output. A test fails when an excerpt row is not
+  in it.
 - `docs-consistency` now checks stated counts across the README and `docs/`
   together, and requires a walkthrough section for every scenario.
 - The two S13 rules have ids of their own:

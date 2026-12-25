@@ -10,6 +10,9 @@ object-level authorization bugs (BOLA / IDOR, [CWE-639](https://cwe.mitre.org/da
 scenarios, each one a different variant of the bug, each with a vulnerable build and a
 fixed build.
 
+For people who build or review multi-tenant MCP servers. Run it locally only: it is meant to
+be exploited, so do not put it on a reachable network.
+
 ```bash
 git clone https://github.com/WRG-11/mcp-objauthz-lab && cd mcp-objauthz-lab
 npm install && npm run poc    # Node.js 22 or newer
@@ -88,81 +91,7 @@ npm run poc # 66-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```
 
-Expected `npm run poc` output (66/66 rows, all scenarios + the hardened build):
-
-```
-MCP object-level authorization lab — two-way gate (18 scenarios + hardened build)
-
-  SC   BUILD  ACTION                                         OUTCOME   EXPECT    OK
-  S1   vuln   note_get    cross-tenant (Bob→Acme)            DENIED    DENIED    ✓
-  S1   vuln   note_delete cross-tenant (Bob→Acme)            DELETED   DELETED   ✓
-  S1   fixed  note_delete cross-tenant (Bob→Acme)            DENIED    DENIED    ✓
-  S1   fixed  note_delete same-tenant  (Bob→Globex)          DELETED   DELETED   ✓
-  S2   vuln   note_search  scope-as-param (Alice→org_globex) LEAKED    LEAKED    ✓
-  S2   fixed  note_search  scope-as-param (Alice→org_globex) SCOPED    SCOPED    ✓
-  S3   vuln   note_batch_get list→get asymm (Alice+Globex)   LEAKED    LEAKED    ✓
-  S3   fixed  note_batch_get list→get asymm (Alice+Globex)   SCOPED    SCOPED    ✓
-  S4   vuln   note_export  wildcard org_id='*' (Alice)       LEAKED    LEAKED    ✓
-  S4   fixed  note_export  wildcard org_id='*' (Alice)       SCOPED    SCOPED    ✓
-  S5   vuln   note_admin_get cross-org as Bob (user)         LEAKED    LEAKED    ✓
-  S5   fixed  note_admin_get cross-org as Bob (user)         DENIED    DENIED    ✓
-  S5   fixed  note_admin_get cross-org as Dana (real admin)  ALLOWED   ALLOWED   ✓
-  S6   vuln   note_create_in_org org_id=org_globex (Alice)   INJECTED  INJECTED  ✓
-  S6   fixed  note_create_in_org org_id=org_globex (Alice)   SCOPED    SCOPED    ✓
-  S7   vuln   note_get_by_query cross-tenant (Alice→Globex)  LEAKED    LEAKED    ✓
-  S7   fixed  note_get_by_query cross-tenant (Alice→Globex)  DENIED    DENIED    ✓
-  S8   vuln   resources/read cross-tenant (Alice→Globex)     LEAKED    LEAKED    ✓
-  S8   fixed  resources/read cross-tenant (Alice→Globex)     DENIED    DENIED    ✓
-  S9   vuln   note_share_redeem tampered grant (Alice→Globex) LEAKED    LEAKED    ✓
-  S9   fixed  note_share_redeem tampered grant (Alice→Globex) DENIED    DENIED    ✓
-  S9   fixed  note_share_redeem own grant     (Alice→Acme)   ALLOWED   ALLOWED   ✓
-  S10  vuln   note_get_scoped X-Org-Id=org_globex (Alice over HTTP) LEAKED    LEAKED    ✓
-  S10  fixed  note_get_scoped X-Org-Id=org_globex (Alice over HTTP) SCOPED    SCOPED    ✓
-  S11  vuln   note_create_limited quota exhausted (same XFF) BLOCKED   BLOCKED   ✓
-  S11  vuln   note_create_limited quota key is 1.2.3.4       MATCH     MATCH     ✓
-  S11  vuln   note_create_limited fresh server XFF=5.6.7.8 (quota key logic) CREATED   CREATED   ✓
-  S11  vuln   note_create_limited quota exhausted XFF=5.6.7.8 BLOCKED   BLOCKED   ✓
-  S11  fixed  note_create_limited quota exhausted (same XFF) BLOCKED   BLOCKED   ✓
-  S11  fixed  note_create_limited quota key is u_alice       MATCH     MATCH     ✓
-  S11  fixed  note_create_limited fresh server XFF=5.6.7.8 (quota key logic) CREATED   CREATED   ✓
-  S11  fixed  note_create_limited quota exhausted XFF=5.6.7.8 BLOCKED   BLOCKED   ✓
-  S12  vuln   note_batch_resolve batch with Globex id (Alice) LEAKED    LEAKED    ✓
-  S12  fixed  note_batch_resolve batch with Globex id (Alice) SCOPED    SCOPED    ✓
-  S13  vuln   note_get_by_token_scope scope=org_globex (Alice) LEAKED    LEAKED    ✓
-  S13  fixed  note_get_by_token_scope scope=org_globex (Alice) SCOPED    SCOPED    ✓
-  S14  vuln   collection_update   read-only key, own org     DENIED    DENIED    ✓
-  S14  vuln   collection_add_note read-only key, own org     BYPASS    BYPASS    ✓
-  S14  vuln   collection_add_note write key, own org         WRITTEN   WRITTEN   ✓
-  S14  vuln   collection_add_note write key, Globex's        DENIED    DENIED    ✓
-  S14  fixed  collection_update   read-only key, own org     DENIED    DENIED    ✓
-  S14  fixed  collection_add_note read-only key, own org     DENIED    DENIED    ✓
-  S14  fixed  collection_add_note write key, own org         WRITTEN   WRITTEN   ✓
-  S14  fixed  collection_add_note write key, Globex's        DENIED    DENIED    ✓
-  S15  vuln   integration_get     read-only key, own org     LEAKED    LEAKED    ✓
-  S15  vuln   integration_set_key read-only key, own org     DENIED    DENIED    ✓
-  S15  vuln   integration_set_key write key, then read       LEAKED    LEAKED    ✓
-  S15  vuln   integration_get     write key, Globex's        DENIED    DENIED    ✓
-  S15  fixed  integration_get     read-only key, own org     MASKED    MASKED    ✓
-  S15  fixed  integration_set_key read-only key, own org     DENIED    DENIED    ✓
-  S15  fixed  integration_set_key write key, then read       MASKED    MASKED    ✓
-  S15  fixed  integration_get     write key, Globex's        DENIED    DENIED    ✓
-  S16  vuln   workspace_report over HTTP, no credentials     LEAKED    LEAKED    ✓
-  S16  vuln   workspace_report over HTTP, Bob's token        LEAKED    LEAKED    ✓
-  S16  fixed  workspace_report over HTTP, no credentials     DENIED    DENIED    ✓
-  S16  fixed  workspace_report over HTTP, Bob's token        SCOPED    SCOPED    ✓
-  S17  vuln   note_list_signed Alice's calendar token        LEAKED    LEAKED    ✓
-  S17  vuln   note_list_signed Alice's notes token           ALLOWED   ALLOWED   ✓
-  S17  fixed  note_list_signed Alice's calendar token        DENIED    DENIED    ✓
-  S17  fixed  note_list_signed Alice's notes token           ALLOWED   ALLOWED   ✓
-  S18  vuln   note_list_session Bob, in Alice's session      LEAKED    LEAKED    ✓
-  S18  vuln   note_list_session Alice, in the same session   ALLOWED   ALLOWED   ✓
-  S18  fixed  note_list_session Bob, in Alice's session      DENIED    DENIED    ✓
-  S18  fixed  note_list_session Alice, in the same session   ALLOWED   ALLOWED   ✓
-  ALL  fixed  21 cross-tenant routes (Bob→Acme)              BLOCKED   BLOCKED   ✓
-  ALL  fixed  legitimate access (Dana admin + Bob own note)  ALLOWED   ALLOWED   ✓
-
-  Two-way gate: PASS (66/66 rows OK)
-```
+The full output, all 66 rows, is in [`docs/poc-output.md`](docs/poc-output.md).
 
 The PoC is a real MCP client. It spawns the server on your machine, over stdio
 and, for the HTTP scenarios (S10, S11, S16 and S18), over HTTP on `127.0.0.1`, with no third
@@ -250,6 +179,7 @@ What each toggle changes, and how to isolate one scenario, is in
 ## More documentation
 
 - [`docs/scenarios.md`](docs/scenarios.md): one walkthrough per scenario.
+- [`docs/poc-output.md`](docs/poc-output.md): what `npm run poc` prints.
 - [`docs/hunt-checklist.md`](docs/hunt-checklist.md): what to read when auditing a real multi-tenant MCP server.
 - [`docs/architecture.md`](docs/architecture.md): the file map and the identity model.
 - [`docs/configuration.md`](docs/configuration.md): the environment variables.
@@ -375,7 +305,7 @@ those are treated as real defects here. Misses are just as welcome; the rules
 flag 11 of the 18 scenarios against this lab's own source and
 [`detection/README.md`](detection/README.md) says why.
 
-There is an issue template for each. [`CONTRIBUTING.md`](CONTRIBUTING.md) has
+There is an issue template for each, and questions can go in an issue as well. [`CONTRIBUTING.md`](CONTRIBUTING.md) has
 the fixture convention and the exact-count CI gate. It also describes the
 multi-language rule trap that costs an afternoon if you meet it the hard way.
 
@@ -390,3 +320,16 @@ report the planted flaws; they are the point.
 ## License
 
 [MIT](LICENSE).
+
+## Related projects
+
+- [wrg-sigma-rules](https://github.com/WRG-11/wrg-sigma-rules): Sigma rules for ransomware, threat
+  actors and AI/LLM vulnerabilities, with an MCP server that validates and converts them
+- [osint-trust-envelope](https://github.com/WRG-11/osint-trust-envelope): a Python library that limits
+  how confident an OSINT result is allowed to look, by source type
+- [devguard-scan](https://github.com/WRG-11/devguard-scan): a secret scanner for the browser, the
+  command line and CI
+- [ai-security-toolkit](https://github.com/WRG-11/ai-security-toolkit): a prompt injection detector, an
+  LLM scanner and an LLM firewall in standard-library Python, with two vulnerable labs
+- [desktop-automation-mcp](https://github.com/WRG-11/desktop-automation-mcp): an MCP server that operates
+  only the Windows application windows named in a policy file
