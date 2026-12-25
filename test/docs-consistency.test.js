@@ -22,11 +22,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(join(root, rel), "utf8");
 
 // ── ground truth, derived from source ──────────────────────────────────────
-const serverSrc = read("src/server.js");
+const modesSrc = read("src/modes.js");
 const toolsSrc = read("src/tools.js");
 
 /** Scenario ids the server actually wires: s1..sN in the modes object. */
-const scenarios = [...serverSrc.matchAll(/^\s*s(\d+):\s*fixed\(/gm)].map((m) =>
+const scenarios = [...modesSrc.matchAll(/^\s*s(\d+):\s*fixed\(/gm)].map((m) =>
   Number(m[1]),
 );
 const scenarioCount = scenarios.length;
@@ -100,7 +100,7 @@ test("README's all-fixed commands set every LAB_S* toggle", () => {
 // ── the PoC hardens every scenario too ─────────────────────────────────────
 test("the PoC's ALL_FIXED build covers every scenario", () => {
   const poc = read("poc/exploit.js");
-  const block = poc.slice(poc.indexOf("ALL_FIXED"), poc.indexOf("ALL_FIXED") + 400);
+  const block = poc.slice(poc.indexOf("ALL_FIXED"), poc.indexOf("ALL_FIXED") + 600);
   for (const t of toggles) {
     assert.ok(block.includes(t), `poc ALL_FIXED omits ${t}`);
   }
@@ -133,17 +133,12 @@ test("challenges/README table has a row per challenge file", () => {
 // ── tool + rule counts stated in prose match reality ───────────────────────
 test("stated tool count matches the tools actually registered", () => {
   const registered = (toolsSrc.match(/server\.registerTool\(/g) ?? []).length;
-  const words = {
-    6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten",
-    11: "eleven", 12: "twelve", 13: "thirteen", 14: "fourteen",
-    15: "fifteen", 16: "sixteen", 17: "seventeen", 18: "eighteen",
-  };
   const readme = read("README.md");
-  const claim = readme.match(/exposing (\w+) MCP tools/);
+  const claim = readme.match(/exposing ([\w-]+) MCP tools/);
   assert.ok(claim, "README no longer states a tool count — update this test");
   assert.equal(
     claim[1].toLowerCase(),
-    words[registered],
+    countWord(registered),
     `README says "${claim[1]} MCP tools" but src/tools.js registers ${registered}`,
   );
 });
@@ -263,6 +258,7 @@ const numberWords = {
   14: "fourteen", 15: "fifteen", 16: "sixteen", 17: "seventeen", 18: "eighteen",
   19: "nineteen", 20: "twenty",
 };
+const countWord = (n) => numberWords[n] ?? (n > 20 && n < 30 ? `twenty-${numberWords[n - 20]}` : String(n));
 
 /** Languages per rule id, for both `languages: [a, b]` and block-list forms. */
 function ruleLanguages() {
@@ -499,8 +495,7 @@ test("both READMEs state how many object-authz rules run against Python", () => 
   const ids = [...read("detection/semgrep/mcp-object-authz.yml").matchAll(/^[ \t]*- id:\s*(\S+)/gm)].map((m) => m[1]);
   const langs = ruleLanguages();
   const python = ids.filter((id) => langs.get(id).has("python")).length;
-  const word = (n) => numberWords[n] ?? (n > 20 && n < 30 ? `twenty-${numberWords[n - 20]}` : String(n));
-  const expected = [word(python), word(ids.length)];
+  const expected = [countWord(python), countWord(ids.length)];
 
   for (const [rel, claim] of [
     ["README.md", /([\w-]+) of the ([\w-]+) object-authz rules run against Python/],
@@ -517,7 +512,7 @@ test("docs/configuration.md names every environment variable src/ reads", () => 
   const names = new Set(
     readdirSync(join(root, "src"))
       .filter((f) => f.endsWith(".js"))
-      .flatMap((f) => [...read(`src/${f}`).matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1])),
+      .flatMap((f) => [...read(`src/${f}`).matchAll(/\benv\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1])),
   );
   assert.ok(names.size >= scenarioCount, `expected at least the scenario toggles, saw ${[...names]}`);
   const doc = read("docs/configuration.md");

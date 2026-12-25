@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SERVER = join(HERE, "..", "src", "server.js");
 const HTTP_SERVER = join(HERE, "..", "src", "http-server.js");
 const fixedEnv = Object.fromEntries(
-  Array.from({ length: 13 }, (_, index) => [`LAB_S${index + 1}`, "fixed"]),
+  Array.from({ length: 15 }, (_, index) => [`LAB_S${index + 1}`, "fixed"]),
 );
 
 async function call(client, name, args) {
@@ -79,4 +79,61 @@ test("HTTP transport binds to loopback by default", async () => {
   } finally {
     proc.kill();
   }
+});
+
+// Starts the HTTP entry point, hands over its startup line, and stops it.
+async function withHttpServer(port, env, fn) {
+  const proc = spawn(process.execPath, [HTTP_SERVER], {
+    env: { ...process.env, ...env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let stderr = "";
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("HTTP server did not start")), 8_000);
+      proc.stderr.on("data", (chunk) => {
+        stderr += String(chunk);
+        if (stderr.includes(`up on 127.0.0.1:${port}`)) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      proc.once("error", reject);
+      proc.once("exit", (code) => reject(new Error(`HTTP server exited early: ${code}`)));
+    });
+    await fn(stderr);
+  } finally {
+    proc.kill();
+  }
+}
+
+test("only the literal value fixed enables a fix on the HTTP transport, as on stdio", async () => {
+  await withHttpServer(31113, { LAB_S10: "1", LAB_S11: "true", LAB_S12: "fixed", LAB_S13: "" }, async (line) => {
+    assert.match(line, /S10=vuln\s+S11=vuln\s+S12=fixed\s+S13=vuln/);
+  });
+});
+
+test("HTTP transport refuses a request body over 1 MiB and keeps serving", async () => {
+  const limit = 1024 * 1024;
+  // A valid initialize request padded to an exact size: only a complete read gets 200.
+  const body = (bytes) => {
+    const message = (pad) =>
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: pad, version: "1" } },
+      });
+    return message("a".repeat(bytes - message("").length));
+  };
+  await withHttpServer(31114, fixedEnv, async () => {
+    const send = (payload) =>
+      fetch("http://127.0.0.1:31114/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: payload,
+      });
+    assert.equal((await send(body(limit + 1))).status, 413);
+    assert.equal((await send(body(limit))).status, 200);
+  });
 });

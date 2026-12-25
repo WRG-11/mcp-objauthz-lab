@@ -6,7 +6,7 @@
 
 A vulnerable-by-design [MCP](https://modelcontextprotocol.io) server for practising
 object-level authorization bugs (BOLA / IDOR, [CWE-639](https://cwe.mitre.org/data/definitions/639.html),
-[CWE-862](https://cwe.mitre.org/data/definitions/862.html)) in MCP tools. Thirteen hands-on
+[CWE-862](https://cwe.mitre.org/data/definitions/862.html)) in MCP tools. Fifteen hands-on
 scenarios, each one a different variant of the bug, each with a vulnerable build and a
 fixed build.
 
@@ -16,14 +16,14 @@ npm install && npm run poc    # Node.js 22 or newer
 ```
 
 The PoC is an MCP client. It starts the server on your machine and sends the same
-cross-tenant request to both builds. Two rows of its 38-row output:
+cross-tenant request to both builds. Two rows of its 54-row output:
 
 ```
   SC   BUILD  ACTION                                         OUTCOME   EXPECT    OK
   S2   vuln   note_search  scope-as-param (Alice→org_globex) LEAKED    LEAKED    ✓
   S2   fixed  note_search  scope-as-param (Alice→org_globex) SCOPED    SCOPED    ✓
 
-  Two-way gate: PASS (38/38 rows OK)
+  Two-way gate: PASS (54/54 rows OK)
 ```
 
 Same caller, same request: the vulnerable build returns another tenant's notes, the fixed
@@ -69,6 +69,8 @@ open [`solutions/`](solutions/). Each runs locally in under 5 minutes.
 | [S11](challenges/s11.md) | X-Forwarded-For quota bypass: a trusted request header for rate limiting (HTTP transport) |
 | [S12](challenges/s12.md) | Batch/bulk endpoint BOLA: multi-object endpoint without per-item tenant filter |
 | [S13](challenges/s13.md) | JWT/token scope confusion: token's scope/aud claim vs actual permissions mismatch |
+| [S14](challenges/s14.md) | Narrow key still writes: a relationship write that skips the key's scope |
+| [S15](challenges/s15.md) | Stored secret read back: one field too many in a permitted read |
 
 Walkthroughs with hints and answers are in [`docs/scenarios.md`](docs/scenarios.md).
 
@@ -78,15 +80,15 @@ Requirements: Node.js 22 or later.
 
 ```bash
 npm install
-npm test    # 99 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
-npm run poc # 38-row two-way gate: the tools/resources wired end-to-end over MCP
+npm test    # 127 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
+npm run poc # 54-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```
 
-Expected `npm run poc` output (38/38 rows, all scenarios + the hardened build):
+Expected `npm run poc` output (54/54 rows, all scenarios + the hardened build):
 
 ```
-MCP object-level authorization lab — two-way gate (13 scenarios + hardened build)
+MCP object-level authorization lab — two-way gate (15 scenarios + hardened build)
 
   SC   BUILD  ACTION                                         OUTCOME   EXPECT    OK
   S1   vuln   note_get    cross-tenant (Bob→Acme)            DENIED    DENIED    ✓
@@ -125,10 +127,26 @@ MCP object-level authorization lab — two-way gate (13 scenarios + hardened bui
   S12  fixed  note_batch_resolve batch with Globex id (Alice) SCOPED    SCOPED    ✓
   S13  vuln   note_get_by_token_scope scope=org_globex (Alice) LEAKED    LEAKED    ✓
   S13  fixed  note_get_by_token_scope scope=org_globex (Alice) SCOPED    SCOPED    ✓
-  ALL  fixed  13 cross-tenant routes (Bob→Acme)              BLOCKED   BLOCKED   ✓
+  S14  vuln   collection_update   read-only key, own org     DENIED    DENIED    ✓
+  S14  vuln   collection_add_note read-only key, own org     BYPASS    BYPASS    ✓
+  S14  vuln   collection_add_note write key, own org         WRITTEN   WRITTEN   ✓
+  S14  vuln   collection_add_note write key, Globex's        DENIED    DENIED    ✓
+  S14  fixed  collection_update   read-only key, own org     DENIED    DENIED    ✓
+  S14  fixed  collection_add_note read-only key, own org     DENIED    DENIED    ✓
+  S14  fixed  collection_add_note write key, own org         WRITTEN   WRITTEN   ✓
+  S14  fixed  collection_add_note write key, Globex's        DENIED    DENIED    ✓
+  S15  vuln   integration_get     read-only key, own org     LEAKED    LEAKED    ✓
+  S15  vuln   integration_set_key read-only key, own org     DENIED    DENIED    ✓
+  S15  vuln   integration_set_key write key, then read       LEAKED    LEAKED    ✓
+  S15  vuln   integration_get     write key, Globex's        DENIED    DENIED    ✓
+  S15  fixed  integration_get     read-only key, own org     MASKED    MASKED    ✓
+  S15  fixed  integration_set_key read-only key, own org     DENIED    DENIED    ✓
+  S15  fixed  integration_set_key write key, then read       MASKED    MASKED    ✓
+  S15  fixed  integration_get     write key, Globex's        DENIED    DENIED    ✓
+  ALL  fixed  19 cross-tenant routes (Bob→Acme)              BLOCKED   BLOCKED   ✓
   ALL  fixed  legitimate access (Dana admin + Bob own note)  ALLOWED   ALLOWED   ✓
 
-  Two-way gate: PASS (38/38 rows OK)
+  Two-way gate: PASS (54/54 rows OK)
 ```
 
 The PoC is a real MCP client. It spawns the server on your machine, over stdio
@@ -144,7 +162,7 @@ are not emitted as findings.
 
 The final `ALL` rows apply that same two-way discipline to the whole server at
 once. With every scenario `fixed`, each cross-tenant route is closed while legitimate
-access (an admin's cross-org read, a user's own note) still works. Each S1-S13
+access (an admin's cross-org read, a user's own note) still works. Each S1-S15
 arm deliberately pins one toggle and leaves the rest at their `vuln` default, so
 without these rows the hardened build that [Run modes](#run-modes) tells you to run
 would have no coverage at all.
@@ -153,18 +171,18 @@ would have no coverage at all.
 
 ## Detection rules
 
-[`detection/`](detection/README.md) ships 50 [Semgrep](https://semgrep.dev)
+[`detection/`](detection/README.md) ships 52 [Semgrep](https://semgrep.dev)
 rules that flag these patterns in your own MCP server source, not just this
 lab's. There is one per code shape above, with Python siblings where the
 JavaScript spelling cannot parse as Python, plus Go, Rust, Kotlin, Java, Ruby, PHP, C#,
 and Swift language packs. Five additional rules cover file paths, dynamic code
-execution, and outbound requests. Twelve of the twenty-one object-authz rules run against Python, in the
+execution, and outbound requests, and one covers a stored secret in a tool result. Twelve of the twenty-two object-authz rules run against Python, in the
 same rule as JavaScript/TypeScript or as a `-py` sibling, which matters because the
 reference MCP SDKs ship in both.
 
-Measured against this lab's own source on 2026-10-28, the rules report a line in the
-handlers of 9 of the 13 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13). The other
-four have their fix written in the same handler behind a runtime toggle, which the
+Measured against this lab's own source on 2026-12-24, the rules report a line in the
+handlers of 10 of the 15 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13, S15). S14 has no rule.
+S1, S3, S5 and S12 have their fix written in the same handler behind a runtime toggle, which the
 rules deliberately read as present.
 An earlier count listed S1 as flagged; that finding was on `note_get`, a correctly
 authorized handler, and is fixed. Scanned on 2026-12-23, the rules produce zero
@@ -199,16 +217,16 @@ single report with a severity per finding.
 
 ## Run modes
 
-The lab is a multi-tenant note server exposing eighteen MCP tools and one MCP resource
-across thirteen independent BOLA scenarios. Each scenario has its own toggle, `LAB_S1`
-to `LAB_S13`, and every toggle defaults to `vuln`. Run all scenarios in their fixed state:
+The lab is a multi-tenant note server exposing twenty-four MCP tools and one MCP resource
+across fifteen independent authorization scenarios. Each scenario has its own toggle, `LAB_S1`
+to `LAB_S15`, and every toggle defaults to `vuln`. Run all scenarios in their fixed state:
 
 ```bash
 # Linux / macOS
-LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed npm start
+LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed npm start
 
 # Windows PowerShell
-$env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; npm start
+$env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; $env:LAB_S14='fixed'; $env:LAB_S15='fixed'; npm start
 ```
 
 What each toggle changes, and how to isolate one scenario, is in
@@ -298,6 +316,16 @@ Batch/bulk endpoint BOLA: multi-object endpoint without per-item tenant filter. 
 JWT/token scope confusion: token's scope/aud claim vs actual permissions mismatch. `note_get_by_token_scope`, CWE-639 / CWE-290, toggle `LAB_S13`.
 [Challenge](challenges/s13.md), [walkthrough](docs/scenarios.md#scenario-s13--token-scope-claim-trusted-as-permission).
 
+## Scenario S14 — Narrow key still writes
+
+A relationship write that skips the scope of the key. `collection_add_note`, `collection_remove_note`, CWE-862, toggle `LAB_S14`.
+[Challenge](challenges/s14.md), [walkthrough](docs/scenarios.md#scenario-s14--narrow-key-still-writes).
+
+## Scenario S15 — Stored secret read back
+
+One field too many in a permitted read. `integration_get`, CWE-200, toggle `LAB_S15`.
+[Challenge](challenges/s15.md), [walkthrough](docs/scenarios.md#scenario-s15--stored-secret-read-back).
+
 ## Safety / scope
 
 This server is vulnerable by design. Do not deploy it on a reachable network or use
@@ -313,7 +341,7 @@ The most useful contribution to a detection ruleset is a false positive:
 a rule that fires on correctly authorized code. A gate wider than the defect
 it targets gets switched off, and a switched-off rule protects nothing, so
 those are treated as real defects here. Misses are just as welcome; the rules
-flag 9 of the 13 scenarios against this lab's own source and
+flag 10 of the 15 scenarios against this lab's own source and
 [`detection/README.md`](detection/README.md) says why.
 
 There is an issue template for each. [`CONTRIBUTING.md`](CONTRIBUTING.md) has

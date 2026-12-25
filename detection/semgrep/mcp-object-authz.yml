@@ -4,9 +4,8 @@ rules:
   - javascript
   - typescript
   - python
-  severity: ERROR
-  message: "An object resolved from storage by a client-supplied id reaches a mutation or response without an authorization/ownership check in between. This is the MCP object-level authorization pattern\
-    \ (BOLA/IDOR, CWE-639/862) \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s1--missing-org-scope-check-the-original\n"
+  severity: WARNING
+  message: "An object read from storage by id reaches a mutation or response with no recognized authorization or ownership check in between. The pattern does not show that the id came from the client or that no helper or middleware check exists elsewhere; confirm both before calling it an object-level authorization bug (BOLA/IDOR, CWE-639/862). See https://github.com/WRG-11/mcp-objauthz-lab#scenario-s1--missing-org-scope-check-the-original\n"
   patterns:
   - pattern-either:
     - patterns:
@@ -309,59 +308,70 @@ rules:
   # condition compares the same key on the object and on the session
   # (`note.orgId !== session.orgId`). Before, only guard calls counted, so the
   # lab's own correctly authorized note_get was reported. The body of the `if`
-  # is not checked; a comparison of the two scope keys is taken as the check.
+  # has to refuse (leave the path or call a helper named for refusing); a
+  # branch that only logs does not suppress the finding.
   # There is one form per operator and operand order, for each of the two
   # ranges the rule reports (from the session, and from the object). The
   # rule's patterns parse as JavaScript (a Python-only pattern is a parse
   # error), and the `!=` forms also match Python's `if a.k != b.k:`.
-  - pattern-not: |
-      $SESSION = $RESOLVE(...);
-      ...
-      $OBJ = $STORE.$GETMETHOD($ID);
-      ...
-      if (<... $OBJ.$K !== $SESSION.$K ...>) $THEN;
-      ...
-  - pattern-not: |
-      $OBJ = $STORE.$GETMETHOD($ID);
-      ...
-      if (<... $OBJ.$K !== $SESSION.$K ...>) $THEN;
-      ...
-  - pattern-not: |
-      $SESSION = $RESOLVE(...);
-      ...
-      $OBJ = $STORE.$GETMETHOD($ID);
-      ...
-      if (<... $OBJ.$K != $SESSION.$K ...>) $THEN;
-      ...
-  - pattern-not: |
-      $OBJ = $STORE.$GETMETHOD($ID);
-      ...
-      if (<... $OBJ.$K != $SESSION.$K ...>) $THEN;
-      ...
-  - pattern-not: |
-      $SESSION = $RESOLVE(...);
-      ...
-      $OBJ = $STORE.$GETMETHOD($ID);
-      ...
-      if (<... $SESSION.$K !== $OBJ.$K ...>) $THEN;
-      ...
-  - pattern-not: |
-      $OBJ = $STORE.$GETMETHOD($ID);
-      ...
-      if (<... $SESSION.$K !== $OBJ.$K ...>) $THEN;
-      ...
-  - pattern-not: |
-      $SESSION = $RESOLVE(...);
-      ...
-      $OBJ = $STORE.$GETMETHOD($ID);
-      ...
-      if (<... $SESSION.$K != $OBJ.$K ...>) $THEN;
-      ...
-  - pattern-not: |
-      $OBJ = $STORE.$GETMETHOD($ID);
-      ...
-      if (<... $SESSION.$K != $OBJ.$K ...>) $THEN;
-      ...
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $SESSION = $RESOLVE(...);
+            ...
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $OBJ.$K !== $SESSION.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $OBJ.$K !== $SESSION.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $SESSION = $RESOLVE(...);
+            ...
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $OBJ.$K != $SESSION.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $OBJ.$K != $SESSION.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $SESSION = $RESOLVE(...);
+            ...
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $SESSION.$K !== $OBJ.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $SESSION.$K !== $OBJ.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $SESSION = $RESOLVE(...);
+            ...
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $SESSION.$K != $OBJ.$K ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $SESSION.$K != $OBJ.$K ...>) $THEN;
+            ...
+      - metavariable-regex:
+          metavariable: $THEN
+          regex: (?s).*(\b(throw|raise|return|continue)\b|\b(deny|forbid|abort|unavailable)\w*\s*\()
+      # Comparing with the caller's own `args.orgId` refuses nobody.
+      - metavariable-regex:
+          metavariable: $SESSION
+          regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
   metadata:
     cwe:
     - CWE-639
@@ -443,15 +453,33 @@ rules:
       - metavariable-regex:
           metavariable: $PARAM
           regex: (?i).*(scope|org|tenant|project|team|workspace|account|user|owner|group|realm|namespace).*
-      # A ternary whose wide branch is a string literal picks a label or a CSS
-      # class, it widens nothing. Real-capture FP: a UI filter button rendered
-      # with `scope === 'all' ? 'active' : ''` (wildcard-in-markup.js).
+      # The wide branch must hold a wide read, the same call the `if` form asks
+      # for. A ternary that picks a label, a default or a shorter list widens
+      # nothing.
       - metavariable-pattern:
           metavariable: $WIDE
           patterns:
-          - pattern: $X
-          - pattern-not: "'...'"
-          - pattern-not: '"..."'
+          - pattern-either:
+            - pattern: <... $STORE.$METHOD(...) ...>
+            - pattern: <... $METHOD(...) ...>
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: (?i)^(listAll|getAll|findAll|selectAll|list_all|get_all|find_all|select_all|all$)
+    # The ternary that drops the tenant key from a filter: an empty object on the
+    # wide side, and on the other side an object that carries the same parameter.
+    - patterns:
+      - pattern-either:
+        - pattern: '$PARAM === "*" ? $WIDE : {..., $KEY: $PARAM, ...}'
+        - pattern: '$PARAM === "all" ? $WIDE : {..., $KEY: $PARAM, ...}'
+        - pattern: '$PARAM == "*" ? $WIDE : {..., $KEY: $PARAM, ...}'
+        - pattern: '$PARAM == "all" ? $WIDE : {..., $KEY: $PARAM, ...}'
+      - metavariable-regex:
+          metavariable: $PARAM
+          regex: (?i).*(scope|org|tenant|project|team|workspace|account|user|owner|group|realm|namespace).*
+      # The pattern `{}` would also match an object that has keys.
+      - metavariable-regex:
+          metavariable: $WIDE
+          regex: ^[{]\s*[}]$
   - pattern-not-inside: 'requireAdminRole(...);
 
       ...'
@@ -470,6 +498,22 @@ rules:
   - pattern-not-inside: 'assert_admin_role(...);
 
       ...'
+  # The role check may also sit inside the branch, before the wide read: only
+  # the wildcard needs it. A check that runs after the read still fires, and so
+  # does one that sits under a further `if` (`...` also looks into nested
+  # blocks, so that form is excluded by hand).
+  - pattern-not:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            if ($COND) { ... $CHECK(...); ... <... $STORE.$METHOD(...) ...>; ... }
+        - pattern: |
+            if ($COND) { ... $CHECK(...); ... <... $METHOD(...) ...>; ... }
+      - pattern-not: |
+          if ($COND) { ... if (...) { ... $CHECK(...); ... } ... }
+      - metavariable-regex:
+          metavariable: $CHECK
+          regex: ^(require|check|assert)(AdminRole|_admin_role)$
   metadata:
     cwe:
     - CWE-639
@@ -486,6 +530,47 @@ rules:
     \ list() tool is often correctly scoped while its batch-get sibling skips the per-object check \u2014 the \"list->get asymmetry\" pattern. CWE-862 \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s3--listget-asymmetry\n"
   patterns:
   - pattern: $IDS.map($F => $STORE.$METHOD($F))
+  # The ids come from the caller: a parameter of the function, or a field of
+  # one. Ids that the server holds or derived itself (a constant list, the
+  # rows of an earlier query) are not this case. The Python sibling asks the
+  # same.
+  - pattern-either:
+    - pattern-inside: |
+        function $FUNC(..., $IDS, ...) { ... }
+    - pattern-inside: |
+        function (..., $IDS, ...) { ... }
+    - pattern-inside: |
+        function $FUNC(..., {..., $IDS, ...}, ...) { ... }
+    - pattern-inside: |
+        function $FUNC(..., {..., $IDS, ...}: $T, ...) { ... }
+    - pattern-inside: |
+        (..., {..., $IDS, ...}: $T, ...) => { ... }
+    - pattern-inside: |
+        (..., {..., $KEY: $IDS, ...}, ...) => { ... }
+    - pattern-inside: |
+        (..., {..., $IDS = $DEFAULT, ...}, ...) => { ... }
+    - patterns:
+      - pattern-inside: |
+          function (..., $P, ...) { ... }
+      - pattern-either:
+        - pattern: $P.$FIELD.map(...)
+        - pattern: $P.$A.$FIELD.map(...)
+        - pattern: $P.$A.$B.$FIELD.map(...)
+        - pattern-inside: |
+            const $IDS = $P.$FIELD;
+            ...
+        - pattern-inside: |
+            const {..., $IDS, ...} = $P;
+            ...
+        - pattern-inside: |
+            const {..., $IDS, ...} = $P.$A;
+            ...
+        - pattern-inside: |
+            const {..., $IDS, ...} = $P.$A.$B;
+            ...
+        - pattern-inside: |
+            const {..., $IDS, ...} = $SCHEMA.parse(<... $P ...>);
+            ...
   - metavariable-regex:
       metavariable: $METHOD
       regex: (?i)^(get|find)[A-Za-z0-9_]+$
@@ -497,16 +582,23 @@ rules:
   # needed the read to be exactly `x = ids.map(...)`, so `ids.map(...)
   # .filter(Boolean)` fired even with the scope filter after it, and any later
   # `.filter(...)`, such as one dropping missing ids, silenced it.
-  - pattern-not-inside: |
-      $RESOLVED = <... $IDS.map($F => $STORE.$METHOD($F)) ...>;
-      ...
-      $RESOLVED.filter($N => $N.$K === $S.$K);
-  - pattern-not-inside: |
-      $RESOLVED = <... $IDS.map($F => $STORE.$METHOD($F)) ...>;
-      ...
-      $RESOLVED.filter($N => $N.$K == $S.$K);
-  - pattern-not-inside: $IDS.map($F => $STORE.$METHOD($F)).filter($N => $N.$K === $S.$K)
-  - pattern-not-inside: $IDS.map($F => $STORE.$METHOD($F)).filter($N => $N.$K == $S.$K)
+  # `args.orgId` is the caller's own word, so comparing with it is not the check.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $RESOLVED = <... $IDS.map($F => $STORE.$METHOD($F)) ...>;
+            ...
+            $RESOLVED.filter($N => $N.$K === $S.$K);
+        - pattern: $IDS.map($F => $STORE.$METHOD($F)).filter($N => $N.$K === $S.$K)
+        - pattern: |
+            $RESOLVED = <... $IDS.map($F => $STORE.$METHOD($F)) ...>;
+            ...
+            $RESOLVED.filter($N => $N.$K == $S.$K);
+        - pattern: $IDS.map($F => $STORE.$METHOD($F)).filter($N => $N.$K == $S.$K)
+      - metavariable-regex:
+          metavariable: $S
+          regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
   metadata:
     cwe:
     - CWE-862
@@ -522,13 +614,19 @@ rules:
   message: "A tool registered with an admin-sounding name never calls a role-check function in its handler. Naming a tool \"admin_*\" / \"*_admin_*\" is documentation, not enforcement \u2014 any\
     \ valid token can reach it unless the handler actually verifies the caller's role. CWE-863 \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s5--roletoken-type-bypass\n"
   patterns:
-  - pattern: server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => { ... }))
+  - pattern-either:
+    - pattern: server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => { ... }))
+    # The older API: the schema and description are optional and nothing wraps the handler.
+    - pattern: server.tool($NAME, ..., async (...) => { ... })
   - metavariable-regex:
       metavariable: $NAME
       regex: (?i).*admin.*
   - pattern-not-inside: "server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => {\n  ...\n  requireAdminRole(...);\n  ...\n}));\n"
   - pattern-not-inside: "server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => {\n  ...\n  checkAdminRole(...);\n  ...\n}));\n"
   - pattern-not-inside: "server.registerTool($NAME, $SCHEMA, guard(async ($ARGS) => {\n  ...\n  assertAdminRole(...);\n  ...\n}));\n"
+  - pattern-not-inside: "server.tool($NAME, ..., async (...) => {\n  ...\n  requireAdminRole(...);\n  ...\n});\n"
+  - pattern-not-inside: "server.tool($NAME, ..., async (...) => {\n  ...\n  checkAdminRole(...);\n  ...\n});\n"
+  - pattern-not-inside: "server.tool($NAME, ..., async (...) => {\n  ...\n  assertAdminRole(...);\n  ...\n});\n"
   metadata:
     cwe:
     - CWE-863
@@ -672,6 +770,83 @@ rules:
     confidence: MEDIUM
     references:
     - https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent
+- id: mcp-update-related-object-without-scope-check
+  languages:
+  - javascript
+  - typescript
+  severity: WARNING
+  message: "An update writes a relationship id (project, assignee, parent, ...) taken from the caller, with no visible check of that id. Authorizing the row being edited does not authorize the object it is re-attached to. Resolve the new id under the caller's tenant or verify membership before the write. A check in middleware or another file is not visible here, and a spread patch (data: { ...patch }) is not read. CWE-639/863 \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent\n"
+  patterns:
+  - pattern-either:
+    # a destructured argument, written longhand or shorthand
+    - patterns:
+      # `$KEY: $VALUE` also matches the shorthand `{ projectId }`.
+      - pattern: '$REPO.$UPDATE({ ..., data: { ..., $KEY: $VALUE, ... }, ... })'
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^(project|parent|assignee|sprint|team|workspace|organization|org|owner)_?id$
+      - pattern-either:
+        - pattern-inside: 'function $F({..., $VALUE, ...}, ...) { ... }'
+        - pattern-inside: '({..., $VALUE, ...}, ...) => { ... }'
+    # a request or argument field
+    - patterns:
+      - pattern: '$REPO.$UPDATE({ ..., data: { ..., $KEY: $VALUE, ... }, ... })'
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: ^(req\.|request\.)?(params|body|query|args|input)\??\.\w+$
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)^(project|parent|assignee|sprint|team|workspace|organization|org|owner)_?id$
+  - metavariable-regex:
+      metavariable: $UPDATE
+      regex: ^update(Many)?$
+  # A guard call that names the new id.
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $GUARD(..., $VALUE, ...);
+          ...
+          $REPO.$UPDATE(...);
+      - metavariable-regex:
+          metavariable: $GUARD
+          regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)[A-Z_].*$
+  # Or a row looked up by the new id (under any id column, or inside a
+  # compound unique key) together with a tenant key, and refused when missing.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $ROW = await $STORE.$LOOKUP({ ..., $FIELD: $VALUE, $SCOPE: $OWN, ... });
+            ...
+            if (!$ROW) $ELSE;
+            ...
+            $REPO.$UPDATE(...);
+        - pattern: |
+            $ROW = await $STORE.$LOOKUP({ ..., where: { ..., $FIELD: $VALUE, $SCOPE: $OWN, ... }, ... });
+            ...
+            if (!$ROW) $ELSE;
+            ...
+            $REPO.$UPDATE(...);
+        - pattern: |
+            $ROW = await $STORE.$LOOKUP({ ..., where: { ..., $COMPOUND: { ..., $FIELD: $VALUE, $SCOPE: $OWN, ... }, ... }, ... });
+            ...
+            if (!$ROW) $ELSE;
+            ...
+            $REPO.$UPDATE(...);
+      - metavariable-regex:
+          metavariable: $FIELD
+          regex: ^(id|\w+Id|\w+_id)$
+      - metavariable-regex:
+          metavariable: $SCOPE
+          regex: (?i)^(workspace|project|organization|org|tenant|account|user|owner|team)_?id$
+  metadata:
+    cwe:
+    - CWE-639
+    - CWE-863
+    category: security
+    confidence: LOW
+    references:
+    - https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent
 - id: mcp-batch-resolve-missing-per-item-scope-filter-py
   languages:
   - python
@@ -714,13 +889,69 @@ rules:
   - metavariable-regex:
       metavariable: $CALL
       regex: ^[^(]*\.
-  # A per-item scope filter after the batch fetch: assigned then filtered,
-  # or filtered in an enclosing comprehension.
-  - pattern-not-inside: |
-      $RESOLVED = [$X for $Y in $Z]
-      ...
-      [$N for $N in $RESOLVED if ...]
-  - pattern-not-inside: '[$N for $N in [$X for $Y in $Z] if ...]'
+  # Silent only when a later filter compares the same key on the item and on
+  # the caller's side (`n.org_id == session.org_id`), assigned first or in an
+  # enclosing comprehension. The earlier version accepted any later filter, so
+  # one that only drops missing rows (`if n is not None`) hid the bug. A key
+  # read from the call's own arguments is not the caller's scope.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $N.$K == $S.$K ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $N.$K == $S.$K ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $S.$K == $N.$K ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $S.$K == $N.$K ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $N[$Q] == $S[$Q] ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $N[$Q] == $S[$Q] ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $S[$Q] == $N[$Q] ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $S[$Q] == $N[$Q] ...>]
+        # Dict rows compared with a session attribute of the same name.
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $N["$K"] == $S.$K ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $S.$K == $N["$K"] ...>]
+      - metavariable-regex:
+          metavariable: $S
+          regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
+  # The same filter with the session's key read into a local first.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $V = $S.$K
+            ...
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $N.$K == $V ...>]
+        - pattern: |
+            $V = $S.$K
+            ...
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $V == $N.$K ...>]
+      - metavariable-regex:
+          metavariable: $S
+          regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
   metadata:
     cwe:
     - CWE-862

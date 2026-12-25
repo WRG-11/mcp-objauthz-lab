@@ -12,6 +12,8 @@
 // What this checks: every `ruleid: R` marker must have a finding of R whose
 // line span covers the marked line (the next line that is neither a comment
 // nor blank), and no `ok: R` marked line may be covered by a finding of R.
+// It also requires a `ruleid:` and an `ok:` marker for every rule and a marker
+// in every fixture file.
 // What it does not check: whether a finding is right for the right reason,
 // and findings on lines that carry no marker (the count assertion still
 // covers those).
@@ -43,6 +45,32 @@ function parseAnnotations(text) {
     }
   });
   return out;
+}
+
+// Every rule needs a positive and a negative control, and every fixture file
+// needs a marker; otherwise a new rule can ship without ever being measured.
+function validateCoverage(ruleIds, annotations, fixtureFiles) {
+  if (!ruleIds.length) return ["no rule ids found in ruleset"];
+  const errors = [];
+  const known = new Set(ruleIds);
+  const seen = new Set();
+  if (known.size !== ruleIds.length) errors.push("duplicate rule id in ruleset");
+  for (const a of annotations) {
+    seen.add(a.file);
+    if (!known.has(a.rule)) errors.push(`${a.file}:${a.line}: unknown rule ${a.rule}`);
+  }
+  for (const file of fixtureFiles) {
+    if (!seen.has(file)) errors.push(`${file}: fixture has no active ruleid/ok annotation`);
+  }
+  for (const rule of known) {
+    if (!annotations.some((a) => a.rule === rule && a.kind === "ruleid")) {
+      errors.push(`${rule}: missing positive ruleid annotation`);
+    }
+    if (!annotations.some((a) => a.rule === rule && a.kind === "ok")) {
+      errors.push(`${rule}: missing negative ok annotation`);
+    }
+  }
+  return errors;
 }
 
 function keyOf(a) {
@@ -102,8 +130,15 @@ function main(argv) {
   }
   const root = path.resolve(fixturesDir);
   const rel = (p) => path.relative(root, path.resolve(p)).split(path.sep).join("/");
-  const annotations = walk(root).flatMap((f) =>
+  const fixturePaths = walk(root);
+  const annotations = fixturePaths.flatMap((f) =>
     parseAnnotations(fs.readFileSync(f, "utf8")).map((a) => ({ ...a, file: rel(f) })));
+  // The rule files sit next to the fixtures directory.
+  const ruleIds = walk(path.dirname(root))
+    .filter((f) => /\.ya?ml$/.test(f))
+    .flatMap((f) => [...fs.readFileSync(f, "utf8").matchAll(/^\s*- id:\s*([\w-]+)\s*$/gm)].map((m) => m[1]));
+  const coverageErrors = validateCoverage(ruleIds, annotations, fixturePaths.map(rel));
+  for (const error of coverageErrors) console.error(`fixture coverage: ${error}`);
   const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
   const findings = data.results.map((r) => ({
     file: rel(r.path),
@@ -123,10 +158,10 @@ function main(argv) {
   for (const r of cmp.added.okFired) console.error(`NEW ok fired: ${r.file}:${r.line} ${r.rule} fires on an ok line`);
   for (const k of cmp.stale.missed) console.error(`FIXED, remove from baseline.missed: ${k}`);
   for (const k of cmp.stale.okFired) console.error(`FIXED, remove from baseline.okFired: ${k}`);
-  return cmp.failed ? 1 : 0;
+  return cmp.failed || coverageErrors.length ? 1 : 0;
 }
 
-export { parseAnnotations, evaluate, compareToBaseline };
+export { parseAnnotations, evaluate, compareToBaseline, validateCoverage };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));

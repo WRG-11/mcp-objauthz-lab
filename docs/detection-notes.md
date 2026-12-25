@@ -12,7 +12,7 @@ they go quiet on is a handler where the guard is *written but gated behind a
 runtime toggle*, i.e. this lab's own scaffolding (see the linked README for
 the measured decision and the fixtures pinning it). Measured again on
 2026-10-28, a rule reports a line inside the handlers of **9 of the 13
-scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13)**. The remaining four stay
+scenarios the lab had then (S2, S4, S6, S7, S8, S9, S10, S11, S13)**. The remaining four stay
 quiet: S1, S3, S5 and S12 have their fix in the same handler behind a runtime
 toggle (this lab's own scaffolding). See
 [`detection/README.md`](../detection/README.md) for the per-scenario breakdown,
@@ -43,6 +43,22 @@ Two rules were hardened in this release against false positives found in a
 Real-capture fixtures from the audit validate both hardenings: `xff-for-logging.js/.py`
 (SILENT), `wildcard-in-markup.js` (SILENT), and `xff-for-ratelimit.js/.py` (FIRE for
 the new S11 rule and its -py sibling).
+
+## Tried and not shipped: a dictionary read by a caller's id
+
+The rules read method calls (`store.get_note(id)`), so a server that keeps its
+state in a module-level dictionary and returns `SESSIONS[session_id]` is not
+reported. A Python rule for that shape was drafted on 2026-12-24: inside a tool
+or route handler, `X[id]`, `X.get(id)` or `X.pop(id)` where `id` is a parameter,
+with no comparison against an owner or tenant and no check call on the id.
+
+It was run over the Python files with such a handler in 54 public repositories
+that contain an MCP server (182 files in 14 of them). It reported 3 lines and
+all 3 were wrong: one demo inventory with no tenants, and two reads of a local
+dictionary the handler had just fetched. A rule that is wrong more often than
+right gets switched off, so it is not part of the rule-set. The sample is small,
+and it held no true case, so this says nothing about how many real bugs the
+rule would find. Look for the shape by hand.
 
 ## What the S7 pattern rule reads in ORM code
 

@@ -1,5 +1,5 @@
-// MCP tool definitions — 8 independent BOLA scenarios across 14 tools, plus
-// S8 on the resources/read surface.
+// MCP tool definitions — one planted authorization bug per scenario, plus the
+// correctly authorized siblings to compare them with.
 //
 // Tool inventory:
 //
@@ -18,13 +18,20 @@
 //   note_share_prepare  — correctly authorized: mints an opaque grant for the caller's own note
 //   note_share_redeem  ← S9 planted bug: serves whatever noteId is inside the decoded grant,
 //     with no re-check against the redeeming session (authz-from-client-round-tripped-value)
+//   note_get_scoped, note_create_limited, note_batch_resolve,
+//   note_get_by_token_scope  ← S10 to S13, described at each tool below
+//   collection_get, collection_update  — correctly authorized: org and key scope
+//   collection_add_note, collection_remove_note  ← S14 planted bug: the org is checked,
+//     the scope of the key is not
+//   integration_get  ← S15 planted bug: returns the stored provider key in clear text
+//   integration_set_key  — correctly authorized: writes the key, never returns it
 //
 // Resource inventory:
 //
 //   note://{token}/{orgId}/{noteId}  ← S8 planted bug: scope read from the URI
 //     the caller wrote, instead of the session (resources/read surface)
 //
-// Each scenario is gated by its own mode flag (modes.s1..s9 = "vuln" | "fixed").
+// Each scenario is gated by its own mode flag (modes.s1..s15 = "vuln" | "fixed").
 // Scenarios are independent: you can set any combination to "fixed" to isolate one.
 
 import { z } from "zod";
@@ -33,6 +40,7 @@ import {
   resolveSession,
   requireOrgAccess,
   requireAdminRole,
+  requireScope,
   AuthnError,
   AuthzError,
   NotFoundError,
@@ -73,15 +81,15 @@ const notFound = (id) => {
 // Reads and updates must not reveal whether a caller-supplied id belongs to a
 // different tenant. Keep the caller-visible error uniform while retaining the
 // specific authorization checks used by the deliberately vulnerable lessons.
-const unavailable = () => {
-  throw new NotFoundError("requested note is unavailable");
+const unavailable = (kind = "note") => {
+  throw new NotFoundError(`requested ${kind} is unavailable`);
 };
 
 /**
  * Register every tool on the server.
  * @param {import("@modelcontextprotocol/sdk/server/mcp.js").McpServer} server
  * @param {ReturnType<import("./store.js").createStore>} store
- * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed" }} modes
+ * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed", s14: "vuln"|"fixed", s15: "vuln"|"fixed" }} modes
  */
 export function registerTools(server, store, modes) {
   // whoami — echoes the server-trusted session (handy to verify token → org mapping).
@@ -671,6 +679,136 @@ export function registerTools(server, store, modes) {
       const effectiveOrgId =
         modes.s13 === "vuln" && scope ? scope : session.orgId;
       return ok(store.listNotesByOrg(effectiveOrgId));
+    }),
+  );
+
+  // ── S14: collection_add_note, collection_remove_note ───────────────────────
+  // KEY SCOPE NOT CHECKED ON A RELATIONSHIP WRITE (CWE-862).
+  //
+  // A user can hold several keys with different scopes. Handing an agent a key
+  // without `collections:write` is meant to stop it from changing collections.
+  // collection_update honours that. The two tools that link and unlink notes
+  // write to the same collection and, in vuln mode, check only the org.
+  //
+  //   Exploit: alice-readonly-token calls collection_add_note on Acme's own
+  //            collection. Nothing crosses a tenant; the key was not allowed to write.
+  //
+  // In every scenario above the object belongs to someone else. Here it is the
+  // caller's own, and the missing question is "may this key write at all?".
+  const ownCollection = (session, id) => {
+    const collection = store.getCollection(id);
+    if (!collection || collection.orgId !== session.orgId) unavailable("collection");
+    return collection;
+  };
+
+  server.registerTool(
+    "collection_get",
+    {
+      description: "Get one note collection by id.",
+      inputSchema: { token: z.string(), id: z.string() },
+    },
+    guard(async ({ token, id }) => {
+      const session = resolveSession(store, token);
+      requireScope(session, "collections:read");
+      return ok(ownCollection(session, id));
+    }),
+  );
+
+  server.registerTool(
+    "collection_update",
+    {
+      description: "Rename a note collection.",
+      inputSchema: { token: z.string(), id: z.string(), title: z.string() },
+    },
+    guard(async ({ token, id, title }) => {
+      const session = resolveSession(store, token);
+      requireScope(session, "collections:write");
+      const collection = ownCollection(session, id);
+      return ok(store.updateCollection(collection.id, { title }));
+    }),
+  );
+
+  server.registerTool(
+    "collection_add_note",
+    {
+      description: "Add one of your organization's notes to a collection.",
+      inputSchema: { token: z.string(), id: z.string(), note_id: z.string() },
+    },
+    guard(async ({ token, id, note_id }) => {
+      const session = resolveSession(store, token);
+      if (modes.s14 === "fixed") requireScope(session, "collections:write"); // ← THE FIX
+      const collection = ownCollection(session, id);
+      const note = store.getNote(note_id);
+      if (!note || note.orgId !== session.orgId) unavailable();
+      return ok(store.linkNote(collection.id, note.id));
+    }),
+  );
+
+  server.registerTool(
+    "collection_remove_note",
+    {
+      description: "Remove a note from a collection.",
+      inputSchema: { token: z.string(), id: z.string(), note_id: z.string() },
+    },
+    guard(async ({ token, id, note_id }) => {
+      const session = resolveSession(store, token);
+      if (modes.s14 === "fixed") requireScope(session, "collections:write"); // ← THE FIX
+      const collection = ownCollection(session, id);
+      return ok(store.unlinkNote(collection.id, note_id));
+    }),
+  );
+
+  // ── S15: integration_get ───────────────────────────────────────────────────
+  // STORED SECRET READ BACK (CWE-200).
+  //
+  // The caller may see that the integration exists, so the object check passes,
+  // and rightly. The bug is one field of the row: the provider key goes out with
+  // it. Over MCP that also puts the key in the model's context, from where it
+  // can end up in a transcript, a summary or the arguments of another tool.
+  //
+  //   Exploit: alice-readonly-token calls integration_get and reads apiKey.
+  //
+  // The fix is on the field, not on the role: a stored key can be replaced but
+  // never read back, by anyone.
+  const ownIntegration = (session, id) => {
+    const integration = store.getIntegration(id);
+    if (!integration || integration.orgId !== session.orgId) unavailable("integration");
+    return integration;
+  };
+
+  server.registerTool(
+    "integration_get",
+    {
+      description: "Show one of your organization's model-provider integrations.",
+      inputSchema: { token: z.string(), id: z.string() },
+    },
+    guard(async ({ token, id }) => {
+      const session = resolveSession(store, token);
+      requireScope(session, "integrations:read");
+      const integration = ownIntegration(session, id);
+      if (modes.s15 === "vuln") {
+        return ok({ id: integration.id, provider: integration.provider, apiKey: integration.apiKey });
+      }
+      return ok({
+        id: integration.id,
+        provider: integration.provider,
+        apiKeySet: Boolean(integration.apiKey),
+      });
+    }),
+  );
+
+  server.registerTool(
+    "integration_set_key",
+    {
+      description: "Replace the provider key of an integration. The key is not returned.",
+      inputSchema: { token: z.string(), id: z.string(), api_key: z.string().min(1) },
+    },
+    guard(async ({ token, id, api_key }) => {
+      const session = resolveSession(store, token);
+      requireScope(session, "integrations:write");
+      const integration = ownIntegration(session, id);
+      store.setIntegrationKey(integration.id, api_key);
+      return ok({ id: integration.id, provider: integration.provider, updated: true });
     }),
   );
 }

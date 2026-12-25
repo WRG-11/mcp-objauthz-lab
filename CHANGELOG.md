@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Both servers read the scenario toggles through `src/modes.js` instead of a copy
+  each, and the HTTP server's startup line states all fifteen. It said "S1..S9
+  default vuln" when they were fixed.
+- `solutions/s7.md` showed another note's title, and `solutions/s11.md` said the
+  vulnerable branch falls back to `session.userId` over stdio; it is
+  `session.orgId`.
 - The README and `challenges/README.md` said the lab runs over stdio with no
   network. S10 and S11 use the HTTP server on `127.0.0.1`, and both pages now say so.
 - The README said eleven object-authz rules run against Python; twelve do.
@@ -19,9 +25,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   semgrep skips it, and the skipped tree reports a clean `0`.
 - `CONTRIBUTING.md` installs the semgrep version CI pins and runs the
   fixture-annotation check that CI runs.
+- The GitHub Action passed its `path` input straight to semgrep, so a value such
+  as `--config=...` was read as an option and `../` or a symlink could leave the
+  checkout. The path now has to exist inside `GITHUB_WORKSPACE`.
+- The HTTP server also read `LAB_S*=1` and `=true` as fixed, while the stdio
+  server and `docs/configuration.md` accept only `fixed`.
+- The HTTP server collected a POST body of any size in memory. Bodies over 1 MiB
+  now get `413`.
+- `mcp-missing-object-authz-check` treated any comparison of the two scope keys
+  as the check, including a branch that only logs. The branch now has to leave the
+  path or call a helper named for refusing.
+- S10's challenge called itself the only scenario that needs HTTP; S11 does too.
+  The fix checks in S10, S11 and S13 now reuse the Setup command, changing one
+  toggle.
+- The relationship-update rule reported a new id that had been proven through a
+  membership lookup (`where: { orgId, userId }` or a compound unique key), because
+  only a lookup by `id:` counted. The lookup still needs a tenant key and a refusal.
+- `mcp-wildcard-sentinel-scope-bypass` reported the fixed S4 handler when its role
+  check sat inside the wildcard branch. Reports of whole `if` statements, added on
+  2026-11-06, introduced this. A check ahead of the wide read now counts; one after
+  the read, or under a further `if`, does not.
+- `mcp-batch-resolve-missing-per-item-scope-filter-py` went silent on any later
+  filter, including `if n is not None`. The filter now has to compare the same key
+  on the item and on the caller's side.
+- Comparing an object's scope key with the caller's own argument (`args.org_id`,
+  `req.body.orgId`) no longer counts as the check in
+  `mcp-missing-object-authz-check` and both batch rules.
+- `mcp-batch-resolve-missing-per-item-scope-filter` (JavaScript) now asks for ids
+  that come from the caller, as its Python sibling already did, and the ternary form
+  of `mcp-wildcard-sentinel-scope-bypass` asks for a wide read in the wide branch, or
+  for an empty filter against one that carries the parameter. On 54 public
+  repositories the two rules had 45 findings, all wrong; 2 are left.
+  `detection/README.md` lists what the narrower rules miss.
 
 ### Added
 
+- S14, a key without the write scope still links and unlinks notes
+  (`collection_add_note`, `collection_remove_note`, `LAB_S14`), and S15, a read-only
+  key gets a stored provider key back in clear text (`integration_get`, `LAB_S15`).
+  Both follow patterns from published advisories. A session now carries `scopes`,
+  which `whoami` shows, and Alice has a second key, `alice-readonly-token`. The four
+  existing tokens hold every scope.
+- `mcp-tool-returns-stored-secret` (WARNING) for S15. S14 has no rule: the draft
+  reported only correct code on real servers.
+- The hunt checklist covers S14, S15 and the siblings a fix did not touch. S1 and S7
+  link to a published example each.
 - `mcp-unscoped-query-object-fetch` now reads four ORM shapes it missed: Prisma
   `findFirst` by id or by slug, Prisma `update` keyed on the id alone, and the
   Drizzle relational `findFirst` whose whole filter is one `eq` on the id. The
@@ -48,6 +96,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `SEVERITY.md` gives every finding type a default severity, including four
   object-level authorization rows, and `references/disclosure.md` maps each
   severity to a reporting channel for servers you do not maintain.
+- `detection/check-annotations.js` now also fails when a rule lacks a `ruleid:` or an
+  `ok:` marker, when a fixture file carries no marker, and when a marker names a
+  rule that does not exist.
+- `mcp-admin-named-tool-missing-role-check` also reads tools registered with the
+  older `server.tool` call, which it did not match.
+- `mcp-update-related-object-without-scope-check`: an `update` that re-attaches a
+  row to a `projectId`, `assigneeId`, `parentId` or similar taken from the caller,
+  with no check of that id. Checking the row being edited does not cover it.
+- `docs/hunt-checklist.md` covers S7 and S10 to S13, relationship updates, every
+  entry path to the same object, and the transport's own preconditions.
+- `docs/scenarios.md` drafts a relationship-reassignment exercise: checked on
+  create, unchecked on update. It has no toggle yet.
+- `docs/configuration.md` says where the transport boundary lies: what `stdio`
+  and the HTTP server each let a caller choose.
 
 ### Changed
 
@@ -71,6 +133,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `org_id`/`user_id` names stay with the S2 rules. A `nosemgrep` comment or a
   SARIF filter that names the S2 id for a `scope`/`aud` finding needs the new
   id. `CITATION.cff` follows: twelve rules target Python, counted by id.
+- `mcp-missing-object-authz-check` is now `WARNING`, not `ERROR`, and its message
+  no longer says the id is client-supplied: the pattern cannot show that.
 
 ### Fixed
 

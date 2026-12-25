@@ -9,24 +9,25 @@ code, not just this lab's.
 ## What's here
 
 [`semgrep/mcp-object-authz.yml`](semgrep/mcp-object-authz.yml) — 21
-[Semgrep](https://semgrep.dev) rules covering the shapes from the thirteen lab
-scenarios. Twelve of the twenty-one run against **Python as well as
+[Semgrep](https://semgrep.dev) rules covering the shapes from the fifteen lab
+scenarios. Twelve of the twenty-two run against **Python as well as
 JavaScript/TypeScript**: three shared rules declare both, and nine `-py`
 siblings carry the shapes whose JavaScript spelling cannot parse as Python
-(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, for 50 rules across the `detection/semgrep/` directory. The table lists all of them:
+(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, and one rule covers a stored secret in a tool result, for 52 rules across the `detection/semgrep/` directory. The table lists all of them:
 
 | Rule id | Scenario(s) | Pattern |
 |---|---|---|
-| `mcp-missing-object-authz-check` | S1 | object resolved by client id, mutated/returned with no `require*Access`/`check*Access`/`assert*Owner` call in between |
+| `mcp-missing-object-authz-check` | S1 | object resolved by id, mutated/returned with no `require*Access`/`check*Access`/`assert*Owner` call in between. WARNING: the pattern does not show that the id is the caller's or that no check exists elsewhere |
 | `mcp-client-supplied-scope-overrides-session` | S2 | `org_id`/`tenant_id`/`project_id`/`user_id`/`owner_id` argument used as a fallback/override for the session's own scope |
-| `mcp-wildcard-sentinel-scope-bypass` | S4 | a `"*"`/`"all"` sentinel value bypasses scope filtering with no role check nearby; **hardened: requires authz bypass context, not textual comparison** |
-| `mcp-batch-resolve-missing-per-item-scope-filter` | S3 | a batch of client-supplied ids is resolved with no `.filter(...)` back to the caller's own scope |
+| `mcp-wildcard-sentinel-scope-bypass` | S4 | a `"*"`/`"all"` sentinel value bypasses scope filtering with no role check before the `if` or inside the branch ahead of the wide read. A ternary counts only when its wide branch holds a wide read (`listAll...`, `getAll...`) or drops the tenant key from a filter (`{}` against `{ orgId }`); **hardened: requires authz bypass context, not textual comparison** |
+| `mcp-batch-resolve-missing-per-item-scope-filter` | S3 | a batch of client-supplied ids (a parameter of the function or a field of one) is resolved with no `.filter(...)` back to the caller's own scope; a filter that only drops missing rows, or compares with `args.orgId`, does not count |
 | `mcp-admin-named-tool-missing-role-check` | S5 | a tool named `*admin*` never calls a role-check function in its handler |
 | `mcp-client-supplied-scope-overrides-session-py-ternary` | S2 (Python) | Python's `x if x else y` spelling of the same override — a separate rule because a multi-language rule needs every pattern valid in *every* declared language |
 | `mcp-unscoped-query-object-fetch` | S7 | a repository fetch or write (`findOneBy` / `findOne({ where })` / `delete`; Prisma `findFirst({ where })`; Prisma `update({ where: { id } })` and Drizzle `findFirst({ where: eq(t.id, id) })` only when the id is the caller's own input, a destructured argument or a request field) whose filter carries an `id` (for `findFirst`, also a `slug`) but no tenant key (`camelCase` or `snake_case`). WARNING, not ERROR: a single call can't prove the entity is tenant-scoped, so it flags the shape for review |
 | `mcp-unscoped-query-object-fetch-taint` | S7 | taint-tracked variant: fires only when the `id` reaching the fetch/delete came from the **client** (`req.params`/`body`/`query`). A middleware-loaded `res.locals` object or a session value is server-trusted and stays silent — the provenance the pattern rule can't see. **WARNING**, higher precision / lower recall; run alongside the pattern rule |
 | `mcp-write-parent-from-client-argument` | S6 | a `create`/`save` call whose parent or tenant key comes from a caller-supplied argument instead of the session, with no membership check on it. **WARNING, not ERROR** — bound straight from an argument this is a true positive, bound through a local the variable's origin decides and one call site cannot show it |
-| `mcp-batch-resolve-missing-per-item-scope-filter-py` | S3 (Python) | the same list→get asymmetry in list-comprehension spelling (`[store.get_note(i) for i in ids]`) |
+| `mcp-update-related-object-without-scope-check` | S6 | an `update`/`updateMany` that writes a relationship id (`projectId`, `assigneeId`, `parentId`, ...) from a destructured argument or request field, with no guard call on that id and no tenant-scoped lookup of it. WARNING: checks in middleware or another file are not visible, and `data: { ...patch }` is not read |
+| `mcp-batch-resolve-missing-per-item-scope-filter-py` | S3 (Python) | the same list→get asymmetry in list-comprehension spelling (`[store.get_note(i) for i in ids]`); a later `if n is not None` does not count as the filter |
 | `mcp-admin-named-tool-missing-role-check-py` | S5 (Python) | an `@mcp.tool()`-decorated function named `*admin*` whose body never calls a role check |
 | `mcp-unscoped-query-object-fetch-py` | S7 (Python) | SQLAlchemy spellings of the unscoped fetch: `filter_by(id=...)` with no tenant kwarg, and a primary-key `session.get(Model, pk)`. **WARNING**, same honesty as its JS sibling |
 | `mcp-write-parent-from-client-argument-py` | S6 (Python) | the kwargs spelling of the foreign-parent create/save. **WARNING**, same honesty as its JS sibling |
@@ -62,6 +63,7 @@ siblings carry the shapes whose JavaScript spelling cannot parse as Python
 | `mcp-authz-scope-from-request-header-swift` | S10 (Swift) | header read via `req.headers["X-Org-Id"]` / `.first` and used to select tenant scope; **WARNING** |
 | `mcp-wildcard-sentinel-scope-bypass-swift` | S4 (Swift) | `"*"`/`"all"` sentinel bypasses scope filtering with no role check; **hardened: requires authz bypass context** |
 | `mcp-unscoped-query-object-fetch-swift` | S7 (Swift) | `find(id)` / `query(\.id == id).first()` with no tenant key; **WARNING** |
+| `mcp-tool-returns-stored-secret` | S15 (JS/TS) | a tool result names a secret field and gives its value (`ok({ apiKey: row.apiKey })`). **WARNING**: returning the whole row (`ok(row)`) is missed, and a tool that shows a new key once is a false alarm unless its name says `create`, `generate`, `rotate`, `issue` or `mint` |
 | `mcp-client-path-file-read-js` | CWE-22 (JS/TS) | a caller-named path is resolved and read without a containing-directory check; WARNING, review the path's origin |
 | `mcp-client-id-path-write-py` | CWE-22 (Python) | a caller-named identifier reaches a filesystem write path; WARNING |
 | `mcp-dynamic-code-exec-py` | CWE-94 (Python) | a source-code variable reaches `exec` or `eval`; WARNING |
@@ -79,7 +81,7 @@ PascalCase/camelCase casing, `:=` short declarations) doesn't parse as
 JavaScript or Python, and a rule with an unparseable pattern silently stops
 matching in *every* language it declares.
 
-Three of the thirteen scenarios are covered (S1, S2, S7); the honest gap is S7
+Three of the fifteen scenarios are covered (S1, S2, S7); the honest gap is S7
 itself — Go's most common unscoped-fetch shape is a raw SQL string
 (`db.QueryRow("SELECT ... WHERE id = $1", id)`), and a tenant key's absence
 inside a string literal isn't something Semgrep can reliably see. The rule
@@ -185,6 +187,8 @@ The action installs semgrep, runs this same rule-set producing SARIF,
 uploads it to your repo's Security tab (set `upload-sarif: false` to skip),
 then fails the job if any finding is present. See
 [`action.yml`](../action.yml) at the repo root.
+The `path` input must name an existing file or directory inside the calling
+workflow's `GITHUB_WORKSPACE`.
 
 ## Honest results — this is not a magic bullet
 
@@ -211,8 +215,10 @@ are the same code gated by a runtime `LAB_MODE` toggle (`if (modes.s1 ===
 "fixed") requireOrgAccess(...)`), not two separate files. Running the
 ruleset against it, measured 2026-10-28 with semgrep 1.182.1 (a scenario
 counts when a rule reports a line inside the handler its toggle gates): **9
-of 13 scenarios flagged (S2, S4, S6, S7, S8, S9, S10, S11, S13). S1, S3, S5
-and S12 are missed.** S1 and S5 have their guard call behind the toggle; S3
+of the 13 there were then flagged (S2, S4, S6, S7, S8, S9, S10, S11, S13). S1, S3, S5
+and S12 are missed.** S14 and S15 were added on 2026-12-24, and a
+scan of the same source that day flags S15 as well: 10 of the 15 scenarios. S14 has
+no rule; see below. S1 and S5 have their guard call behind the toggle; S3
 and S12 have their per-item scope filter in the fixed branch of a toggle
 ternary, and the batch rule is silent when such a filter exists. Two earlier
 counts were wrong in opposite
@@ -274,6 +280,70 @@ S2/S4/S6 don't have this problem because their bug is about an
 those rules match the runtime toggle correctly. S3 and S12 do: their check
 is a filter, and the lab writes it in the fixed branch, so the batch rule
 reads it as present, the same decision as for S1 and S5.
+
+### S14 has no rule, S15 has a narrow one
+
+**S14.** A rule was drafted on 2026-12-24: report a tool that writes to the store
+without a scope check when a sibling registered next to it has one. On fixtures it
+found the bare form. It missed a sibling whose check sits in a wrapper
+(`scopedTool(...)`), a sibling in another file, and this lab's own toggle. In the
+tool-registering files of 54 public repositories (400 files scanned, 16 rule
+timeouts) it reported 5 tools in one file. All 5 reports were wrong: each handler
+passed its permissions to a wrapper that checks them. The draft is therefore not part of
+the rule-set. Compare the siblings by
+hand; the [hunt checklist](../docs/hunt-checklist.md) has the step.
+
+**S15.** `mcp-tool-returns-stored-secret` reported nothing in the same files (400
+scanned, 1 timeout). Only two lines there give a secret field a value read from an
+object, and both are client options, so silence is right. With no finding to judge,
+the rule's precision on real code is unknown. Its two known limits are marked in
+[`tool-returns-stored-secret.js`](semgrep/fixtures/tool-returns-stored-secret.js).
+
+### Checks that are there and do not work
+
+A handler can contain a check that protects nothing. What the S1 rule
+(`mcp-missing-object-authz-check`) does with four such shapes, measured on
+2026-12-24 with Python probes, and why the rest stays a known limit:
+
+| Shape | Reported? | Why |
+|---|---|---|
+| The result is thrown away: `check_access(session, doc)` alone on a line | No, when the name is one the rule accepts as a guard | The same line is correct if the function raises. That is decided in the function body, which the free engine does not see when it sits in another file. |
+| The denial only logs: `if doc.org_id != session.org_id: logger.warning(...)` | Yes | The branch has to leave the path or call a helper named for refusing. |
+| The check runs on one path only: `if not fast: require_org_access(...)` | No | It looks the same as a legitimate setting (`if (config.strictAuthz) ...`); see the decision on toggles above. |
+| The other side of the comparison comes from the caller: `doc.org_id != args.org_id` | Yes, for `args`, `arguments`, `params`, `query`, `body`, `input` and `payload`, also under `req.` or `request.` | A renamed argument object, or a caller value handed to a guard (`require_org_access(org_id, doc)`), is not reported: the text does not show where the value came from. |
+
+A clean scan therefore does not show that the checks work. Read the guard, and
+call the tool as a second tenant.
+
+### False alarms of the S1, S3 and S4 rules on public code
+
+Measured on 2026-12-24 with semgrep 1.190.0 over 54 public repositories: 10,118
+JavaScript, TypeScript and Python files whose text could match one of the rules. The
+run had 192 rule timeouts, counted over the versions before and after the 2026-12-24
+guard fixes, and what timed out is not measured. Every finding was read by hand.
+
+| Rule | Findings | Wrong | After narrowing |
+|---|---|---|---|
+| `mcp-missing-object-authz-check` (S1) | 1 | 1 | not changed |
+| `mcp-batch-resolve-missing-per-item-scope-filter` (S3) | 25 | 25 | 2, both wrong |
+| `mcp-wildcard-sentinel-scope-bypass` (S4) | 20 | 20 | 0 |
+
+The wrong ones were mostly interface code, name lookups and constant lists. None was
+in a file that registers MCP tools. The last column was measured on the 33 files that
+had findings. The new conditions only remove findings, so a file that was scanned
+without one cannot gain one. It is unknown whether these repositories hold a real case, so the table says
+nothing about what the rules miss.
+
+The narrowing has a price, marked `MISSED` in
+[`batch-ids-source.ts`](semgrep/fixtures/batch-ids-source.ts) and
+[`wildcard-ternary-wide-read.js`](semgrep/fixtures/wildcard-ternary-wide-read.js):
+
+- S3 does not follow ids out of a validated body kept in a local
+  (`const body = c.req.valid("json")`) or ids split from one string.
+- S4 reports a ternary that drops the tenant key (`orgId === "all" ? {} : { orgId }`)
+  only with an empty object on the wide side. `undefined` or an empty list there is
+  missed, and so is the Python spelling. This form added no finding on the 33 files.
+  It is a false alarm when the caller's own org is bound outside the ternary.
 
 ## A real-world referent — and what it caught the rules missing
 

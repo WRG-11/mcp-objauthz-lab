@@ -11,8 +11,9 @@
 // caller's org, and requireAdminRole() enforces the cross-tenant escape hatch.
 // The bugs are the tools that skip, bypass or short-circuit one of those
 // checks — except S7, which uses neither: its authorization IS the tenant
-// key inside a scoped query, and the bug is leaving that key out. One per
-// scenario S1-S7. See src/tools.js.
+// key inside a scoped query, and the bug is leaving that key out. S14 and
+// S15 ask a different question, "may this KEY do this?", which requireScope()
+// answers. See src/tools.js.
 
 /** Raised when a token is unknown / the session cannot be established. */
 export class AuthnError extends Error {}
@@ -23,23 +24,30 @@ export class AuthzError extends Error {}
 /** Raised when the requested object id does not exist. */
 export class NotFoundError extends Error {}
 
-// token -> the (server-trusted) user it authenticates as.
+const READ_SCOPES = ["collections:read", "integrations:read"];
+const ALL_SCOPES = [...READ_SCOPES, "collections:write", "integrations:write"];
+
+// token -> the (server-trusted) user it authenticates as, and what the key may do.
 const TOKENS = new Map([
-  ["alice-token", "u_alice"], // Alice, org Acme
-  ["bob-token",   "u_bob"],   // Bob, org Globex
-  ["carol-token", "u_carol"], // Carol, org Initech
-  ["dana-token",  "u_dana"],  // Dana, org Platform Ops — the only real admin
+  ["alice-token", { userId: "u_alice", scopes: ALL_SCOPES }], // Alice, org Acme
+  ["bob-token",   { userId: "u_bob",   scopes: ALL_SCOPES }], // Bob, org Globex
+  ["carol-token", { userId: "u_carol", scopes: ALL_SCOPES }], // Carol, org Initech
+  ["dana-token",  { userId: "u_dana",  scopes: ALL_SCOPES }], // Dana, org Platform Ops — the only real admin
+  // A second key for Alice, the kind handed to an agent: same user, same org,
+  // no write scope. Only the collection and integration tools read scopes.
+  ["alice-readonly-token", { userId: "u_alice", scopes: READ_SCOPES }],
 ]);
 
 /**
  * Resolve a bearer token to a session. THIS is the trusted identity — the org
  * AND the role come from the user record, never from the caller's input.
- * @returns {{ userId: string, userName: string, orgId: string, orgName: string, role: string }}
+ * The scopes belong to the key, so two keys of one user can differ in them.
+ * @returns {{ userId: string, userName: string, orgId: string, orgName: string, role: string, scopes: string[] }}
  */
 export function resolveSession(store, token) {
-  const userId = TOKENS.get(token);
-  if (!userId) throw new AuthnError("invalid or missing token");
-  const user = store.getUser(userId);
+  const key = TOKENS.get(token);
+  if (!key) throw new AuthnError("invalid or missing token");
+  const user = store.getUser(key.userId);
   const org  = store.getOrg(user.orgId);
   return {
     userId:   user.id,
@@ -47,6 +55,7 @@ export function resolveSession(store, token) {
     orgId:    org.id,
     orgName:  org.name,
     role:     user.role ?? "user",
+    scopes:   [...key.scopes],
   };
 }
 
@@ -74,5 +83,17 @@ export function requireAdminRole(session) {
     throw new AuthzError(
       `admin role required: session role is '${session?.role ?? "none"}'`,
     );
+  }
+}
+
+/**
+ * Scope-level authorization check: the key the caller presented must carry the
+ * named scope. It says nothing about the object, so it never replaces
+ * requireOrgAccess(). The S14 planted-bug tools (collection_add_note and
+ * collection_remove_note, in LAB_S14=vuln) check the org and skip this.
+ */
+export function requireScope(session, scope) {
+  if (!session?.scopes?.includes(scope)) {
+    throw new AuthzError(`this key does not carry the scope '${scope}'`);
   }
 }

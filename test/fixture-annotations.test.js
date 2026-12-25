@@ -6,7 +6,12 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAnnotations, evaluate, compareToBaseline } from "../detection/check-annotations.js";
+import { parseAnnotations, evaluate, compareToBaseline, validateCoverage } from "../detection/check-annotations.js";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SRC = [
   "function a() {",               // 1
@@ -101,4 +106,63 @@ test("two identical marked lines count twice: fixing one of them is visible", ()
   const res = compareToBaseline({ missed, okFired: [] }, { missed: [key, key], okFired: [] });
   assert.equal(res.failed, true);
   assert.deepEqual(res.stale.missed, [key]);
+});
+
+test("coverage rejects unknown ids, unmarked files, and rules without both controls", () => {
+  const annotations = [
+    { file: "a.js", rule: "rule-x", kind: "ruleid", line: 1 },
+    { file: "a.js", rule: "rule-x", kind: "ok", line: 2 },
+    { file: "a.js", rule: "missing-rule", kind: "ok", line: 3 },
+  ];
+  assert.deepEqual(validateCoverage(["rule-x", "rule-y"], annotations, ["a.js", "b.js"]), [
+    "a.js:3: unknown rule missing-rule",
+    "b.js: fixture has no active ruleid/ok annotation",
+    "rule-y: missing positive ruleid annotation",
+    "rule-y: missing negative ok annotation",
+  ]);
+  assert.deepEqual(validateCoverage(["rule-x"], annotations.slice(0, 2), ["a.js"]), []);
+});
+
+test("coverage rejects a duplicated rule id and an empty rule set", () => {
+  const annotations = [
+    { file: "a.js", rule: "rule-x", kind: "ruleid", line: 1 },
+    { file: "a.js", rule: "rule-x", kind: "ok", line: 2 },
+  ];
+  assert.deepEqual(validateCoverage(["rule-x", "rule-x"], annotations, ["a.js"]), [
+    "duplicate rule id in ruleset",
+  ]);
+  assert.deepEqual(validateCoverage([], [], []), ["no rule ids found in ruleset"]);
+});
+
+// The gate has to reach the exit code, not only the log.
+function runGate(ruleIds) {
+  const root = mkdtempSync(join(tmpdir(), "coverage-gate-"));
+  const fixtures = join(root, "fixtures");
+  mkdirSync(fixtures);
+  writeFileSync(join(root, "rules.yml"), "rules:\n" + ruleIds.map((id) => `- id: ${id}\n`).join(""));
+  writeFileSync(join(fixtures, "a.js"), "// ruleid: rule-x\nbad();\n// ok: rule-x\ngood();\n");
+  const result = { check_id: "rules.rule-x", path: join(fixtures, "a.js"), start: { line: 2 }, end: { line: 2 } };
+  writeFileSync(join(root, "scan.json"), JSON.stringify({ results: [result] }));
+  writeFileSync(join(root, "baseline.json"), JSON.stringify({ missed: [], okFired: [] }));
+  const script = fileURLToPath(new URL("../detection/check-annotations.js", import.meta.url));
+  return spawnSync(process.execPath, [script, join(root, "scan.json"), fixtures, join(root, "baseline.json")], {
+    encoding: "utf8",
+  });
+}
+
+test("a rule with no fixture markers fails the check, a covered rule set passes", () => {
+  assert.equal(runGate(["rule-x"]).status, 0);
+  const uncovered = runGate(["rule-x", "rule-unmarked"]);
+  assert.equal(uncovered.status, 1);
+  assert.match(uncovered.stderr, /fixture coverage: rule-unmarked: missing positive ruleid/);
+});
+
+test("one kind of marker does not stand in for the other", () => {
+  const only = (kind) => [{ file: "a.js", rule: "rule-x", kind, line: 1 }];
+  assert.deepEqual(validateCoverage(["rule-x"], only("ok"), ["a.js"]), [
+    "rule-x: missing positive ruleid annotation",
+  ]);
+  assert.deepEqual(validateCoverage(["rule-x"], only("ruleid"), ["a.js"]), [
+    "rule-x: missing negative ok annotation",
+  ]);
 });

@@ -36,6 +36,39 @@ but forgets to check *whether you may touch this object*":
   claim, not a server fact, and it is not fixed by making the value
   cryptographically signed if the redeeming tool never re-checks it.
 
+## Later scenarios, relationship writes and entry paths
+
+- [ ] A relationship changed after create (→ S6). Compare create with update,
+  copy, move and reassignment. A parent checked on create is often assigned
+  unchecked later.
+- [ ] A new assignee or project (→ S6). Resolve it under the authenticated
+  tenant and compare it with the tenant of the row being changed. That the id
+  exists is not enough; repeat for every relationship in a patch.
+- [ ] A query keyed only by object id (→ S7). `findUnique`, `findFirst` or
+  `update` without the tenant key needs a later object check before the
+  response or write. Follow ORM `connect` calls too.
+- [ ] A request header used as scope (→ S10). A proxy protects it only when the
+  listener is unreachable directly and the proxy overwrites the header.
+- [ ] A forwarded IP header used as the quota key (→ S11).
+- [ ] A batch resolved without a per-item check (→ S12). A scoped list endpoint
+  does not protect a separate batch.
+- [ ] A token claim treated as object permission (→ S13). Validate the token,
+  then bind the requested object to the authenticated principal.
+- [ ] A key scope that some tools check and others do not (→ S14). List every
+  tool that changes an object, and count linking and reordering as a change. Then
+  compare which of them check the scope of the key.
+- [ ] A secret returned with its record (→ S15). For each read tool, list the
+  fields it returns. A stored key or password should come back as "set", not as
+  its value.
+- [ ] The siblings a fix did not touch (→ S1). When a changelog or commit says an
+  authorization bug was fixed, read the neighbouring handlers that the commit left
+  alone.
+- [ ] Other ways in. Resources, prompts, REST, server actions, RPC, webhooks
+  and jobs may reach the same object. Note which layer enforces the check.
+- [ ] Deployment preconditions. Record whether the service is local `stdio` or
+  reachable over HTTP, who the transport authenticates and whether a
+  development auth bypass can ship behind an exposed listener.
+
 The exploit primitive is always the same: authenticate as tenant **B**, call the
 suspect tool with an object or scope that belongs to tenant **A**, and see whether
 you get **A**'s data (or mutate it). Confirm a fix the same way the PoC here does

@@ -80,3 +80,46 @@ async def vuln_read_wrong_key(store, token, doc_id):
         raise NotFound(doc_id)
     # ruleid: mcp-missing-object-authz-check
     return ok(doc)
+
+
+# A comparison that only logs does not stop the write below it.
+async def vuln_delete_log_only(store, token, note_id):
+    session = resolve_session(store, token)
+    note = store.get_note(note_id)
+    if note.org_id != session.org_id:
+        log.warning("scope mismatch")
+    # ruleid: mcp-missing-object-authz-check
+    store.delete_note(note.id)
+    return ok({"deleted": note.id})
+
+
+async def fixed_delete_early_return(store, token, note_id):
+    session = resolve_session(store, token)
+    note = store.get_note(note_id)
+    if note.org_id != session.org_id:
+        log.warning("scope mismatch")
+        return fail("not found")
+    # ok: mcp-missing-object-authz-check
+    store.delete_note(note.id)
+    return ok({"deleted": note.id})
+
+
+async def fixed_delete_abort(store, token, note_id):
+    session = resolve_session(store, token)
+    note = store.get_note(note_id)
+    if note.org_id != session.org_id:
+        abort(403)
+    # ok: mcp-missing-object-authz-check
+    store.delete_note(note.id)
+    return ok({"deleted": note.id})
+
+
+# VULN: the refusing comparison is with the caller's own argument, so any
+# caller who names the victim's org passes it.
+async def vuln_delete_caller_named_org(store, args):
+    note = store.get_note(args.note_id)
+    if note.org_id != args.org_id:
+        raise NotFound(args.note_id)
+    # ruleid: mcp-missing-object-authz-check
+    store.delete_note(note.id)
+    return ok({"deleted": note.id})
