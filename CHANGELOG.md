@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `detection/README.md` counted 21 rules in `mcp-object-authz.yml`; there are 22.
 - The tests and the PoC start the HTTP server on `127.0.0.1` even when `HOST` is set in
   the shell, and the server's startup line names the real port under `PORT=0`.
+- They wait 30 seconds for that server instead of 8. It starts in about one, but on a
+  busy machine four tests gave up on it.
 - The S1, S2 and S13 rules and their Go and Rust versions missed spellings that
   ordinary servers use: an awaited read, an answer in the SDK's `{ content: [...] }`
   object, `args.org_id ?? session.orgId`, `args.get("org_id", session.org_id)`, Go

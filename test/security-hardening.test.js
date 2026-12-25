@@ -60,7 +60,7 @@ test("HTTP transport binds to loopback by default", async () => {
   let stderr = "";
   try {
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("HTTP server did not start")), 8_000);
+      const timer = setTimeout(() => reject(new Error("HTTP server did not start")), 30_000);
       proc.stderr.on("data", (chunk) => {
         stderr += String(chunk);
         if (stderr.includes(`up on 127.0.0.1:${port}`)) {
@@ -90,7 +90,7 @@ async function withHttpServer(port, env, fn) {
   let stderr = "";
   try {
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("HTTP server did not start")), 8_000);
+      const timer = setTimeout(() => reject(new Error("HTTP server did not start")), 30_000);
       proc.stderr.on("data", (chunk) => {
         stderr += String(chunk);
         if (stderr.includes(`up on 127.0.0.1:${port}`)) {
