@@ -1,0 +1,34 @@
+title: MCP Call With a Token Issued for Another Service
+id: 3d6a0b7e-94c1-4f2a-8e5d-6b1f7c20a9d8
+status: experimental
+description: |
+  A signed access token that an identity provider issued for a different service
+  was accepted by this MCP server. The user in the token and the records are
+  consistent, so a comparison of organizations does not see it (S17).
+
+  Written for the call log of this lab (src/call-log.js). token_audience is on
+  the line only when the server accepted the token, so a refused one is silent. A
+  token that also names this server is logged with this server alone, and a service
+  the lab does not know as a hash. Replace the value below with the identifier of
+  your own server.
+references:
+  - https://github.com/WRG-11/mcp-objauthz-lab
+  - https://github.com/advisories/GHSA-w4fh-qvv9-3v23
+  - https://cwe.mitre.org/data/definitions/863.html
+author: WRG-11
+date: 2026-12-25
+tags:
+  - attack.lateral-movement
+  - attack.t1550.001
+logsource:
+  product: mcp-objauthz-lab
+  service: call_log
+detection:
+  accepted:
+    token_audience|exists: true
+  own:
+    token_audience: "https://notes.lab.example/mcp"
+  condition: accepted and not own
+falsepositives:
+  - A server that is known under more than one identifier
+level: high

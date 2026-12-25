@@ -37,6 +37,7 @@ import { dirname, join } from "node:path";
 import { createStore } from "./store.js";
 import { registerTools } from "./tools.js";
 import { readModes, describeModes } from "./modes.js";
+import { logCalls } from "./call-log.js";
 
 // Read the version from package.json rather than restating it here. The two
 // had already drifted apart: package.json said 3.1.0 while the version this
@@ -54,8 +55,7 @@ const server = new McpServer({
   version,
 });
 
-const store = createStore();
-registerTools(server, store, modes);
+registerTools(server, logCalls(server, createStore()), modes);
 
 const transport = new StdioServerTransport();
 await server.connect(transport);

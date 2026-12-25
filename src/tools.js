@@ -907,7 +907,9 @@ export function registerTools(server, store, modes, sessionOwner = null) {
       const claims = await verifyToken(access_token, options).catch(() => {
         throw new AuthnError("invalid access token");
       });
-      return ok(store.listNotesByOrg(store.getUser(claims.sub).orgId));
+      const { id: userId, orgId, role } = store.getUser(claims.sub);
+      store.accepted?.({ userId, orgId, role }, claims.aud);
+      return ok(store.listNotesByOrg(orgId));
     }),
   );
 

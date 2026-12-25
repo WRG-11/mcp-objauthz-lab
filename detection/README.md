@@ -417,6 +417,61 @@ The narrowing has a price, marked `MISSED` in
   missed, and so is the Python spelling. This form added no finding on the 33 files.
   It is a false alarm when the caller's own org is bound outside the ternary.
 
+## The call log and three Sigma rules
+
+Both servers write one JSON line per `tools/call` and `resources/read`, to stderr
+or to the file named by `LAB_CALL_LOG`:
+
+```json
+{"time":"2026-12-25T03:00:00.000Z","mcp_method":"tools/call","tool":"note_delete","caller_id":"u_bob","caller_org":"org_globex","caller_role":"user","transport":"http","outcome":"ok","object_org":"org_acme","object_shared":false}
+```
+
+The line gives no verdict. It puts the caller's org next to the org of the record
+that was returned or written, and the rules in [`sigma/`](sigma/) compare them:
+
+| Rule | Fires when |
+|---|---|
+| [`mcp-call-touches-another-orgs-record.yml`](sigma/mcp-call-touches-another-orgs-record.yml) | `object_org` differs from `caller_org`, the caller is not an admin, the record was not shared, and it is not an anonymous call over stdio |
+| [`mcp-caller-uses-several-quota-keys.yml`](sigma/mcp-caller-uses-several-quota-keys.yml) | one caller is counted under two or more quota keys within ten minutes (S11) |
+| [`mcp-signed-token-issued-for-another-service.yml`](sigma/mcp-signed-token-issued-for-another-service.yml) | the server accepted a signed token whose audience is not this server (S17) |
+
+The caller is the user the server accepted during the call, else the one the bearer
+token in the headers belongs to. It is never read from the arguments: the SDK drops
+an argument the tool does not declare, so a forged token in one would otherwise
+silence the rule or put the blame on somebody else.
+
+`token_audience` stands on the line after the server accepted a signed token, and
+`session_owner` on every line over HTTP. Both hold a name, never a token; an
+audience the lab does not know is written as a hash. `incomplete` names the error
+when a part of the line could not be read, or says `StoreNotUsed` when the tool
+succeeded without the store that reports to the log. The rules cannot be relied on
+for such a line.
+
+In this lab the three rules together fire on S1 to S13 and S16 to S18 when
+vulnerable, on none of them when fixed, and on none of 18 ordinary calls. S14 and
+S15 stay silent: there the record is the caller's own. That was measured by running the filter of the
+ES|QL conversion over lines the server wrote, not in a SIEM.
+
+What this does not show:
+
+- A request the HTTP endpoint refuses (401 in S16, 404 in S18) never reaches a tool
+  and leaves no line, so failed attempts are not counted.
+- S18 is seen by the first rule, because the line names the caller of the request and
+  not the owner of the MCP session. A session taken over by a colleague of the same
+  organization stays silent; `session_owner` then differs from `caller_id`.
+- A genuine share grant looks like a forged one (S9), so redeeming one across
+  organizations fires. So does support staff whose role is not named admin, and one
+  person on two networks fires the quota rule. The rules list these as false positives.
+- An anonymous call over stdio is taken for the person who started the process. Behind
+  a bridge that puts the server on the network that is wrong, and S16 stays silent.
+  This was not tried with a real bridge.
+- The rules use this lab's field names. They are examples, not rules for other servers.
+- Comparing two fields converts to Splunk and ES|QL. The Lucene and EQL
+  converters reject it.
+- A leak that carries no record leaves no foreign org in the line: a copy saved
+  under the caller's org, the bare text of a note, or an answer that only
+  confirms an id.
+
 ## A real-world referent — and what it caught the rules missing
 
 This lab is vulnerable-by-design, so the fair question is whether the bug class

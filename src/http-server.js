@@ -29,6 +29,7 @@ import { registerTools } from "./tools.js";
 import { sessionFromHeaders, AuthnError } from "./auth.js";
 import { readModes, describeModes } from "./modes.js";
 import { hostCheck } from "./host-check.js";
+import { createSink, logCalls } from "./call-log.js";
 
 const modes = readModes(process.env);
 const port = Number(process.env.PORT ?? 3010);
@@ -41,6 +42,7 @@ const { version } = JSON.parse(
 );
 
 const store = createStore();
+const sink = createSink();
 
 // session id -> { transport, owner }: one MCP server per session, one store for all.
 // The owner is the caller who opened the session, or null when nobody was named.
@@ -48,7 +50,7 @@ const sessions = new Map();
 
 async function openSession(owner) {
   const server = new McpServer({ name: "mcp-objauthz-lab", version });
-  registerTools(server, store, modes, owner);
+  registerTools(server, logCalls(server, store, sink, owner), modes, owner);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: () => randomUUID(),
     onsessioninitialized: (id) => { sessions.set(id, { transport, owner }); },

@@ -8,10 +8,11 @@
 | [`src/tools.js`](../src/tools.js) | Twenty-eight tools plus one resource (`note://{token}/{orgId}/{noteId}`). One planted bug per scenario, S1-S18 (S14's is in two sibling tools, S16's also in `src/http-server.js`, S18's only there, S17's check in `src/identity.js`). |
 | [`src/server.js`](../src/server.js) | Stdio MCP server. Reads the toggles through `src/modes.js`, passes them to `registerTools`. |
 | [`src/modes.js`](../src/modes.js) | Reads `LAB_MODE`/`LAB_S1..S18` for both servers. |
+| [`src/call-log.js`](../src/call-log.js) | One JSON line per `tools/call` and `resources/read`, for both servers: the caller's org next to the org of the record that was returned or written. No token, argument or note text. |
 | [`src/http-server.js`](../src/http-server.js) | Streamable-HTTP MCP server (for S10, S11, S16 and S18). One MCP session per client, same tools/store, transports headers via `extra.requestInfo.headers`. |
 | [`src/host-check.js`](../src/host-check.js) | Whether an HTTP request is meant for this server: its `Host` and `Origin`, against a web page that points its own domain at `127.0.0.1`. On in every build. |
 | [`poc/exploit.js`](../poc/exploit.js) | MCP client running the 66-row two-way gate: all 18 scenarios in isolation, plus the all-`fixed` hardened build. |
-| [`test/`](../test/) | `node --test` suite (154 tests): `auth.js`/`store.js` unit tests with no MCP transport, `docs-consistency` (docs and citation checked against the code), `ci-hardening` (the action's and workflows' supply-chain and privilege rules), `security-hardening` plus `readme-poc-output`, which start the server, and `fixture-annotations` (the per-marker check of the detection fixtures). |
+| [`test/`](../test/) | `node --test` suite (198 tests): `auth.js`/`store.js` unit tests with no MCP transport, `docs-consistency` (docs and citation checked against the code), `ci-hardening` (the action's and workflows' supply-chain and privilege rules), `security-hardening` plus `readme-poc-output`, which start the server, and `fixture-annotations` (the per-marker check of the detection fixtures). |
 
 **Identity model (deliberate simplification).** Each tool takes a bearer `token`
 the server resolves to a fixed user, org, role and set of scopes. The caller never asserts its

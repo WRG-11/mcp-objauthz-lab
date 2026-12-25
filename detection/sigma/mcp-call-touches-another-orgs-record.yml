@@ -1,0 +1,57 @@
+title: MCP Call Touches Another Organization's Record
+id: 7f1b9a52-3c0e-4d86-9b47-52d8c1e6a0f3
+status: experimental
+description: |
+  An MCP tool call or resource read returned or changed a record of an
+  organization the caller does not belong to. The caller is not an admin and the
+  record was not shared with the caller's organization.
+
+  The rule compares two facts in the call log of this lab (src/call-log.js) and
+  relies on no verdict of the server. Its limits:
+  - It needs a log that writes the caller's org and the touched record's org side
+    by side, taken from the response or the write. Taken from store reads, it
+    fires on correct code that reads first and filters afterwards.
+  - caller_id, caller_role, transport and object_shared have to be present on every
+    line that carries object_org. In ES|QL a missing field turns its filter into null, and the rule
+    then matches nothing without saying so.
+  - Comparing two fields converts to Splunk and ES|QL. The Lucene and EQL
+    converters reject it; there, the shipper has to compute the comparison first.
+  - It does not see a leak that carries no record: a copy saved under the
+    caller's org, the bare text of a note, a count, or an error that confirms an id.
+  - A stolen or misused admin session is silent by design.
+  - The caller has to come from the check the server made. Read from the arguments
+    of the call, it is whatever the caller typed.
+  - Over a local transport (stdio) an anonymous call is left out: the caller is
+    whoever started the process. A call with a token is still compared. If a bridge
+    puts a stdio server on the network, a remote caller without a token looks the
+    same, and an anonymous endpoint (S16) stays silent. That follows from the lines
+    a stdio server writes; it was not tried with a real bridge.
+references:
+  - https://github.com/WRG-11/mcp-objauthz-lab
+  - https://cwe.mitre.org/data/definitions/639.html
+author: WRG-11
+date: 2026-12-25
+tags:
+  - attack.collection
+  - attack.t1213
+logsource:
+  product: mcp-objauthz-lab
+  service: call_log
+detection:
+  touched:
+    object_org|exists: true
+  own:
+    object_org|fieldref: caller_org
+  admin:
+    caller_role: admin
+  shared:
+    object_shared: true
+  own_process:
+    caller_id: anonymous
+    transport: local
+  condition: touched and not own and not admin and not shared and not own_process
+falsepositives:
+  - Support staff whose role is not named admin
+  - Records shared by a mechanism the log does not mark with object_shared, such as
+    this lab's share grants. A genuine grant and a forged one look the same (S9).
+level: high

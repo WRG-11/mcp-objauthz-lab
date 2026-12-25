@@ -44,6 +44,7 @@ const TOKENS = new Map([
  * Resolve a bearer token to a session. THIS is the trusted identity — the org
  * AND the role come from the user record, never from the caller's input.
  * The scopes belong to the key, so two keys of one user can differ in them.
+ * The store the tools get may listen for who was accepted (src/call-log.js).
  * @returns {{ userId: string, userName: string, orgId: string, orgName: string, role: string, scopes: string[] }}
  */
 export function resolveSession(store, token) {
@@ -51,7 +52,7 @@ export function resolveSession(store, token) {
   if (!key) throw new AuthnError("invalid or missing token");
   const user = store.getUser(key.userId);
   const org  = store.getOrg(user.orgId);
-  return {
+  const session = {
     userId:   user.id,
     userName: user.name,
     orgId:    org.id,
@@ -59,6 +60,8 @@ export function resolveSession(store, token) {
     role:     user.role ?? "user",
     scopes:   [...key.scopes],
   };
+  store.accepted?.(session);
+  return session;
 }
 
 /**

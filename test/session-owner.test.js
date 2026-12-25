@@ -6,6 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -106,5 +108,21 @@ test("a closed session is gone, and a request without one must initialize", asyn
       }
       assert.equal((await send("alice-token", { message: LIST })).status, 400);
     });
+  }
+});
+
+test("the call log of a continued session names the caller of the request", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "session-owner-"));
+  const log = join(dir, "calls.jsonl");
+  try {
+    await withServer(31122, { LAB_S16: "fixed", LAB_S18: "vuln", LAB_CALL_LOG: log }, async (send) => {
+      const session = await open(send, "alice-token");
+      await send("bob-token", { session, message: LIST });
+      await send("alice-token", { session, message: LIST });
+    });
+    const lines = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.deepEqual(lines.map((l) => [l.caller_org, l.object_org]), [["org_globex", "org_acme"], ["org_acme", "org_acme"]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

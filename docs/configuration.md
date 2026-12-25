@@ -23,6 +23,12 @@ Each scenario is controlled by an independent env var (all default to `"vuln"`):
 | `LAB_S17` | S17: `note_list_signed` | A token issued for the calendar opens the notes | `jwtVerify` gets the `audience` of this server and refuses it |
 | `LAB_S18` | S18: the HTTP endpoint, seen through `note_list_session` | A request with another user's session id continues that session | The session is continued only for the user who opened it; everyone else gets 404 |
 
+Both servers write one JSON line per call:
+
+| Var | Default | Effect |
+|---|---|---|
+| `LAB_CALL_LOG` | stderr | File the [call log](../detection/README.md#the-call-log-and-three-sigma-rules) is appended to |
+
 The HTTP server (`src/http-server.js`, used by S10, S11, S16 and S18) also reads:
 
 | Var | Default | Effect |

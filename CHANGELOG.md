@@ -90,6 +90,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Both servers write one JSON line per call, to stderr or to `LAB_CALL_LOG`: the
+  caller's org next to the org of the record that was returned or written, and no
+  token, argument or note text. The caller is the one the server accepted, never a
+  claim in the arguments.
+- Three Sigma rules in `detection/sigma/` that read this log. They cover S1 to S13
+  and S16 to S18 in this lab and use its field names.
 - S18, an MCP session continued by another user (`src/http-server.js`,
   `note_list_session`, `LAB_S18`, CWE-639). The HTTP server now keeps one MCP session
   per client instead of one for everybody. It follows published advisories in two
