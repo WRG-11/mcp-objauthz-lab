@@ -13,6 +13,6 @@
 
 **Identity model (deliberate simplification).** Each tool takes a bearer `token`
 the server resolves to a fixed user, org, role and set of scopes. The caller never asserts its
-own org, role or scopes — only presents a token. In a production MCP server this identity
+own org, role or scopes; it only presents a token. In a production MCP server this identity
 would come from the transport / OAuth layer; the lab passes it per call so it
 stays a single process and the authorization logic is explicit and easy to read.

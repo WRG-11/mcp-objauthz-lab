@@ -27,7 +27,7 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
   or over HTTP on `127.0.0.1` for S10 and S11.
 - Use any MCP client (the included `poc/exploit.js`, Claude Desktop, Cursor, etc.).
 - Do not modify server source; only change env vars and tool/resource arguments.
-- The toggles are independent — setting `LAB_S2` never changes S1/S3/S4/S5/S6/S7/S8/S9/S10/S11/S12/S13/S14/S15.
+- The toggles are independent: setting `LAB_S2` never changes S1/S3/S4/S5/S6/S7/S8/S9/S10/S11/S12/S13/S14/S15.
 - **But every scenario defaults to `vuln` when its variable is unset**, so
   "independent" is not "off". Each challenge's Setup block therefore pins the
   other fourteen to `fixed`. Run the bare `LAB_S2=vuln node src/server.js` and all
