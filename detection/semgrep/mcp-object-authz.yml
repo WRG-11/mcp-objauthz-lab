@@ -888,13 +888,21 @@ rules:
   - pattern-not: '$STORE.$METHOD({ ..., $KEY: $CALL(...), ... })'
   - pattern-not-inside:
       patterns:
-      - pattern: '$CHECK(...);
-
-          ...
-
-          $STORE.$METHOD({ ..., $KEY: $VAL, ... })
-
-          '
+      - pattern-either:
+        - pattern: |
+            $CHECK();
+            ...
+            $STORE.$METHOD({ ..., $KEY: $VAL, ... })
+        # A call that names a permission ("notes:write") and no id asks what the key
+        # may do, not where. The S1 rule draws the same line.
+        - patterns:
+          - pattern: |
+              $CHECK($...WHAT);
+              ...
+              $STORE.$METHOD({ ..., $KEY: $VAL, ... })
+          - metavariable-regex:
+              metavariable: $...WHAT
+              regex: (?s)^(?!.*["'][\w.-]+:[\w.:*-]+["'])|.*((?<![\w.])id\b|(?<!user)(?<!caller)(?<!actor)Id\b|(?<!user)(?<!caller)(?<!actor)_id\b)
       - metavariable-regex:
           metavariable: $CHECK
           regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)[A-Z_].*$
@@ -1259,13 +1267,21 @@ rules:
   - pattern-not: '$STORE.$METHOD(..., $KEY = $CALL(...), ...)'
   - pattern-not-inside:
       patterns:
-      - pattern: '$CHECK(...)
-
-          ...
-
-          $STORE.$METHOD(..., $KEY = $VAL, ...)
-
-          '
+      - pattern-either:
+        - pattern: |
+            $CHECK()
+            ...
+            $STORE.$METHOD(..., $KEY = $VAL, ...)
+        # A call that names a permission ("notes:write") and no id asks what the key
+        # may do, not where. The S1 rule draws the same line.
+        - patterns:
+          - pattern: |
+              $CHECK($...WHAT)
+              ...
+              $STORE.$METHOD(..., $KEY = $VAL, ...)
+          - metavariable-regex:
+              metavariable: $...WHAT
+              regex: (?s)^(?!.*["'][\w.-]+:[\w.:*-]+["'])|.*((?<![\w.])id\b|(?<!user)(?<!caller)(?<!actor)Id\b|(?<!user)(?<!caller)(?<!actor)_id\b)
       - metavariable-regex:
           metavariable: $CHECK
           regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)

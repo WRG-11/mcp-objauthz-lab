@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `mcp-write-parent-from-client-argument` and its Python sibling took a call that names
+  only a permission (`requireScope(session, "notes:write")`) for a check of the
+  destination. It says what the key may do, not where.
+- `detection/README.md` counted 21 rules in `mcp-object-authz.yml`; there are 22.
 - The tests and the PoC start the HTTP server on `127.0.0.1` even when `HOST` is set in
   the shell, and the server's startup line names the real port under `PORT=0`.
 - The S1, S2 and S13 rules and their Go and Rust versions missed spellings that
