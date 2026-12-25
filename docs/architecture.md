@@ -9,8 +9,9 @@
 | [`src/server.js`](../src/server.js) | Stdio MCP server. Reads the toggles through `src/modes.js`, passes them to `registerTools`. |
 | [`src/modes.js`](../src/modes.js) | Reads `LAB_MODE`/`LAB_S1..S18` for both servers. |
 | [`src/http-server.js`](../src/http-server.js) | Streamable-HTTP MCP server (for S10, S11, S16 and S18). One MCP session per client, same tools/store, transports headers via `extra.requestInfo.headers`. |
+| [`src/host-check.js`](../src/host-check.js) | Whether an HTTP request is meant for this server: its `Host` and `Origin`, against a web page that points its own domain at `127.0.0.1`. On in every build. |
 | [`poc/exploit.js`](../poc/exploit.js) | MCP client running the 66-row two-way gate: all 18 scenarios in isolation, plus the all-`fixed` hardened build. |
-| [`test/`](../test/) | `node --test` suite (142 tests): `auth.js`/`store.js` unit tests with no MCP transport, `docs-consistency` (docs and citation checked against the code), `ci-hardening` (the action's and workflows' supply-chain and privilege rules), `security-hardening` plus `readme-poc-output`, which start the server, and `fixture-annotations` (the per-marker check of the detection fixtures). |
+| [`test/`](../test/) | `node --test` suite (154 tests): `auth.js`/`store.js` unit tests with no MCP transport, `docs-consistency` (docs and citation checked against the code), `ci-hardening` (the action's and workflows' supply-chain and privilege rules), `security-hardening` plus `readme-poc-output`, which start the server, and `fixture-annotations` (the per-marker check of the detection fixtures). |
 
 **Identity model (deliberate simplification).** Each tool takes a bearer `token`
 the server resolves to a fixed user, org, role and set of scopes. The caller never asserts its

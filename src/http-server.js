@@ -8,7 +8,8 @@
  // requestInfo and both silently fall back to the session.
  //
  // Run:  node src/http-server.js            (binds 127.0.0.1; PORT defaults to 3010)
- // Set HOST explicitly only when a non-loopback listener is intentional.
+ // Set HOST explicitly only when a non-loopback listener is intentional. A client that
+ // reaches it by another name than HOST or localhost needs that name in ALLOWED_HOSTS.
  // Toggle S10/S11 (or any scenario) the same way as the stdio server: LAB_S10=fixed LAB_S11=fixed.
  //
  // This is a deliberately minimal server for the lab/PoC — it is
@@ -27,8 +28,12 @@ import { createStore } from "./store.js";
 import { registerTools } from "./tools.js";
 import { sessionFromHeaders, AuthnError } from "./auth.js";
 import { readModes, describeModes } from "./modes.js";
+import { hostCheck } from "./host-check.js";
 
 const modes = readModes(process.env);
+const port = Number(process.env.PORT ?? 3010);
+const host = process.env.HOST ?? "127.0.0.1";
+const meantForUs = hostCheck(host, process.env.ALLOWED_HOSTS);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { version } = JSON.parse(
@@ -87,6 +92,12 @@ const authenticate = (req) => {
 
 const httpServer = createServer(async (req, res) => {
   // S16: refuse here, for every method, before the body is read or a session opened.
+  // Not a scenario: on in every build, before the caller, the body and the session.
+  if (!meantForUs(req.headers)) {
+    req.resume();
+    res.writeHead(403, { "content-type": "text/plain" }).end("host or origin not allowed; see ALLOWED_HOSTS");
+    return;
+  }
   const caller = authenticate(req);
   if (modes.s16 === "fixed" && !caller) {
     req.resume();
@@ -115,10 +126,8 @@ const httpServer = createServer(async (req, res) => {
   await session.transport.handleRequest(req, res, body);
 });
 
-const port = Number(process.env.PORT ?? 3010);
-const host = process.env.HOST ?? "127.0.0.1";
 httpServer.listen(port, host, () => {
   console.error(
-    `[mcp-objauthz-lab:http] up on ${host}:${port}  ${describeModes(modes)}`,
+    `[mcp-objauthz-lab:http] up on ${host}:${httpServer.address().port}  ${describeModes(modes)}`,
   );
 });

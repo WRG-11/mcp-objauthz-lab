@@ -54,7 +54,7 @@ test("fixed tools return one unavailable response for missing and foreign notes"
 test("HTTP transport binds to loopback by default", async () => {
   const port = 31112;
   const proc = spawn(process.execPath, [HTTP_SERVER], {
-    env: { ...process.env, ...fixedEnv, PORT: String(port) },
+    env: { ...process.env, ...fixedEnv, HOST: "127.0.0.1", PORT: String(port) },
     stdio: ["ignore", "ignore", "pipe"],
   });
   let stderr = "";
@@ -84,7 +84,7 @@ test("HTTP transport binds to loopback by default", async () => {
 // Starts the HTTP entry point, hands over its startup line, and stops it.
 async function withHttpServer(port, env, fn) {
   const proc = spawn(process.execPath, [HTTP_SERVER], {
-    env: { ...process.env, ...env, PORT: String(port) },
+    env: { ...process.env, ...env, HOST: "127.0.0.1", PORT: String(port) },
     stdio: ["ignore", "ignore", "pipe"],
   });
   let stderr = "";

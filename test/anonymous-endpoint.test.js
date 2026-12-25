@@ -63,7 +63,7 @@ const INITIALIZE = JSON.stringify({
 
 async function statuses(port, s16, attempts) {
   const proc = spawn(process.execPath, [HTTP_SERVER], {
-    env: { ...process.env, LAB_S16: s16, PORT: String(port) },
+    env: { ...process.env, LAB_S16: s16, HOST: "127.0.0.1", PORT: String(port) },
     stdio: ["ignore", "ignore", "pipe"],
   });
   try {

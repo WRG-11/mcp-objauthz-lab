@@ -6,8 +6,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The read-only key `alice-readonly-token` could create, change and delete notes, also
+  with every scenario fixed: only the collection and integration tools asked for a
+  scope. There are now `notes:read` and `notes:write`, and every tool that takes a key
+  asks for the scope it needs, in every build. S14's two tools still skip theirs under
+  `LAB_S14=vuln`. Reported by Rajesh Golem.
+- The HTTP server did not look at `Host` or `Origin`, so a web page could reach it on
+  `127.0.0.1` through the reader's browser (DNS rebinding). It now answers 403 before
+  it reads the body or opens a session. `ALLOWED_HOSTS` adds names. Reported by Rajesh
+  Golem.
+
 ### Fixed
 
+- The tests and the PoC start the HTTP server on `127.0.0.1` even when `HOST` is set in
+  the shell, and the server's startup line names the real port under `PORT=0`.
 - The S1, S2 and S13 rules and their Go and Rust versions missed spellings that
   ordinary servers use: an awaited read, an answer in the SDK's `{ content: [...] }`
   object, `args.org_id ?? session.orgId`, `args.get("org_id", session.org_id)`, Go
