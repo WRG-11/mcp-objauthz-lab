@@ -23,8 +23,8 @@ cross-tenant request to both builds. Two rows of its 84-row output:
 
 ```
   SC   BUILD  ACTION                                         OUTCOME   EXPECT    OK
-  S2   vuln   note_search  scope-as-param (Alice→org_globex) LEAKED    LEAKED    ✓
-  S2   fixed  note_search  scope-as-param (Alice→org_globex) SCOPED    SCOPED    ✓
+  S2   vuln   note_search  scope-as-param (Alice→org_globex) LEAKED    LEAKED    yes
+  S2   fixed  note_search  scope-as-param (Alice→org_globex) SCOPED    SCOPED    yes
 
   Two-way gate: PASS (84/84 rows OK)
 ```
@@ -294,26 +294,26 @@ An MCP session is continued for anyone who sends its id (protocol versions up to
 `note_list_session`, CWE-639, toggle `LAB_S18`.
 [Challenge](challenges/s18.md), [walkthrough](docs/scenarios.md#scenario-s18--session-continued-by-another-user).
 
-## Scenario S19 — Turned-off tool still runs
+## Scenario S19 (turned-off tool still runs)
 
 A tool that is missing from the list can still be called. `src/tool-policy.js` and
 `support_note_lookup`, CWE-862, toggle `LAB_S19`.
-[Challenge](challenges/s19.md), [walkthrough](docs/scenarios.md#scenario-s19--turned-off-tool-still-runs).
+[Challenge](challenges/s19.md), [walkthrough](docs/scenarios.md#scenario-s19-turned-off-tool-still-runs).
 
-## Scenario S20 — Credential fallback
+## Scenario S20 (credential fallback)
 
 A request without a key is served with the server's own. `archive_list`, CWE-636, toggle `LAB_S20`.
-[Challenge](challenges/s20.md), [walkthrough](docs/scenarios.md#scenario-s20--credential-fallback).
+[Challenge](challenges/s20.md), [walkthrough](docs/scenarios.md#scenario-s20-credential-fallback).
 
-## Scenario S21 — Shared client
+## Scenario S21 (shared client)
 
 A client opened for the first caller serves the ones after. `note_list_pooled`, CWE-488, toggle `LAB_S21`.
-[Challenge](challenges/s21.md), [walkthrough](docs/scenarios.md#scenario-s21--shared-client).
+[Challenge](challenges/s21.md), [walkthrough](docs/scenarios.md#scenario-s21-shared-client).
 
-## Scenario S22 — The other door
+## Scenario S22 (the other door)
 
 A REST route checks the owner, and the MCP tool for the same operation does not. `note_markdown`, CWE-424, toggle `LAB_S22`.
-[Challenge](challenges/s22.md), [walkthrough](docs/scenarios.md#scenario-s22--the-other-door).
+[Challenge](challenges/s22.md), [walkthrough](docs/scenarios.md#scenario-s22-the-other-door).
 
 ## Safety / scope
 

@@ -512,9 +512,9 @@ See [`challenges/s18.md`](../challenges/s18.md).
 
 ---
 
-## Scenario S19 — Turned-off tool still runs
+## Scenario S19 (turned-off tool still runs)
 
-**Tool:** `support_note_lookup`, decided in `src/tool-policy.js`  **Class:** CWE-862, a restriction on the list and not on the call  **Toggle:** `LAB_S19`
+Tool: `support_note_lookup`, decided in `src/tool-policy.js`  Class: CWE-862, a restriction on the list and not on the call  Toggle: `LAB_S19`
 
 The operator turned a support tool off. Both builds leave it out of `tools/list`. The
 vulnerable build still runs it for anyone who knows the name, and the tool opens any
@@ -523,15 +523,15 @@ same question on `tools/call` and answers as if the tool did not exist.
 
 In S5 nobody wrote the rule. Here the rule exists, and one of two places applies it.
 
-**Challenge:** You are Bob, and an old bug report names the tool. Read Acme's note.
+Challenge: You are Bob, and an old bug report names the tool. Read Acme's note.
 
 See [`challenges/s19.md`](../challenges/s19.md).
 
 ---
 
-## Scenario S20 — Credential fallback
+## Scenario S20 (credential fallback)
 
-**Tool:** `archive_list`, over HTTP  **Class:** CWE-636, a missing credential is replaced by the server's own  **Toggle:** `LAB_S20`
+Tool: `archive_list`, over HTTP  Class: CWE-636, a missing credential is replaced by the server's own  Toggle: `LAB_S20`
 
 The archive is a second service with its own keys. The caller sends one in the
 `X-Archive-Key` header and the server passes it on. The vulnerable build uses the server's
@@ -541,16 +541,16 @@ refuses. A wrong key is refused in both.
 In S16 nobody asks who is calling. Here the caller is known, and the credential that is
 missing is a second one.
 
-**Challenge:** You are Bob, with a valid token and an archive key for Globex. See the
+Challenge: You are Bob, with a valid token and an archive key for Globex. See the
 archived notes of all three organizations.
 
 See [`challenges/s20.md`](../challenges/s20.md).
 
 ---
 
-## Scenario S21 — Shared client
+## Scenario S21 (shared client)
 
-**Tool:** `note_list_pooled`  **Class:** CWE-488, a client opened for one user serves the others  **Toggle:** `LAB_S21`
+Tool: `note_list_pooled`  Class: CWE-488, a client opened for one user serves the others  Toggle: `LAB_S21`
 
 The tool keeps its connection open to answer faster. The connection carries the identity
 of the caller it was opened for, and the vulnerable build keeps one for the whole process.
@@ -559,22 +559,22 @@ session it has just checked.
 
 S18 needs the id of somebody's session. Here an ordinary request is enough.
 
-**Challenge:** Alice has used the tool. You are Bob. Read Acme's notes.
+Challenge: Alice has used the tool. You are Bob. Read Acme's notes.
 
 See [`challenges/s21.md`](../challenges/s21.md).
 
 ---
 
-## Scenario S22 — The other door
+## Scenario S22 (the other door)
 
-**Tool:** `note_markdown`, next to `GET /api/notes/<id>/markdown`  **Class:** CWE-424, a check on one of two ways to an operation  **Toggle:** `LAB_S22`
+Tool: `note_markdown`, next to `GET /api/notes/<id>/markdown`  Class: CWE-424, a check on one of two ways to an operation  Toggle: `LAB_S22`
 
 What was forgotten here is not a sibling tool, as in S14, but an entrance. The REST route
 asks whose note it is and then calls the operation. The MCP tool calls the operation
 directly, so the route's check never runs. The fixed build checks inside the operation,
 where both entrances meet.
 
-**Challenge:** You are Bob, and the route refuses you Acme's note. Read it as Markdown.
+Challenge: You are Bob, and the route refuses you Acme's note. Read it as Markdown.
 
 See [`challenges/s22.md`](../challenges/s22.md).
 
