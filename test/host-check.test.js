@@ -162,7 +162,7 @@ test("every test and the PoC start the HTTP server on a loopback address", () =>
     }
     for (const [, address] of text.matchAll(/\bHOST: "([^"]*)"/g)) assert.match(address, /^127\./, file);
   }
-  assert.equal(starts, 6);
+  assert.equal(starts, 7);
 });
 
 test("the address in HOST is one of the server's names", async () => {

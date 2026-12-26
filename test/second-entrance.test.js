@@ -29,12 +29,12 @@ async function viaTool(s22, token, id) {
 
 /** The route without a port. `caller` is a session, or null when nobody was named. */
 function viaRoute(s22, caller, { method = "GET", url = "/api/notes/n_acme_1/markdown", store = createStore() } = {}) {
-  const out = { status: undefined, body: undefined };
+  const out = { status: undefined, headers: undefined, body: undefined, drained: false };
   const res = {
-    writeHead(status) { out.status = status; return this; },
+    writeHead(status, headers) { Object.assign(out, { status, headers }); return this; },
     end(text) { out.body = JSON.parse(text); },
   };
-  out.handled = handleMarkdownRoute({ method, url, resume() {} }, res, store, { ...FIXED, s22 }, caller);
+  out.handled = handleMarkdownRoute({ method, url, resume() { out.drained = true; } }, res, store, { ...FIXED, s22 }, caller);
   return out;
 }
 const session = (token) => resolveSession(createStore(), token);
@@ -70,13 +70,18 @@ test("S22: the caller's own note comes back through the tool, a missing one does
 test("S22: the route asks for a caller, a scope and GET, and leaves every other path alone", () => {
   const alice = session("alice-token");
   for (const s22 of BUILDS) {
-    assert.equal(viaRoute(s22, null).status, 401, s22);
+    const nobody = viaRoute(s22, null);
+    assert.deepEqual([nobody.status, nobody.headers["www-authenticate"], nobody.drained], [401, "Bearer", true], s22);
     assert.equal(viaRoute(s22, { ...alice, scopes: [] }).status, 403, s22);
-    assert.equal(viaRoute(s22, alice, { method: "DELETE" }).status, 405, s22);
-    for (const url of ["/mcp", "/", "/api/notes/n_acme_1", "/api/notes/n_acme_1/markdown/x"]) {
+    const wrongMethod = viaRoute(s22, alice, { method: "DELETE" });
+    assert.deepEqual([wrongMethod.status, wrongMethod.headers.allow], [405, "GET"], s22);
+    for (const url of ["/mcp", "/", "/api/notes/n_acme_1", "/api/notes/n_acme_1/markdown/x",
+      "/x/api/notes/n_acme_1/markdown", "/api/notes/x/n_acme_1/markdown"]) {
       const res = viaRoute(s22, alice, { url });
-      assert.deepEqual([res.handled, res.status], [false, undefined], url);
+      assert.deepEqual([res.handled, res.status, res.drained], [false, undefined, false], url);
     }
+    const broken = { getNote() { throw new Error("store is down"); } };
+    assert.throws(() => viaRoute(s22, alice, { store: broken }), /store is down/, s22);
   }
 });
 

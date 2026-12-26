@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createStore } from "../src/store.js";
 import { registerTools } from "../src/tools.js";
 import { applyToolPolicy } from "../src/tool-policy.js";
@@ -51,11 +52,21 @@ test("S19: the list hides the turned-off tool in both builds, and only that one"
   }
 });
 
+// The SDK sends the whole list at once. A server that pages it has a cursor to keep.
+test("S19: the rest of the list answer passes through", async () => {
+  const handlers = new Map();
+  const server = { server: { setRequestHandler: (schema, handler) => handlers.set(schema, handler) } };
+  applyToolPolicy(server, { ...FIXED });
+  server.server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [{ name: OFF }, { name: "note_get" }], nextCursor: "2" }));
+  assert.deepEqual(await handlers.get(ListToolsRequestSchema)({}, {}), { tools: [{ name: "note_get" }], nextCursor: "2" });
+});
+
 test("S19 vuln: the hidden tool opens another organization's note", async () => {
   await withLab("vuln", async ({ call }) => {
     const res = await call(OFF, { token: "bob-token", id: "n_acme_1" });
     assert.equal(res.denied, false);
     assert.equal(JSON.parse(res.text).orgId, "org_acme");
+    assert.equal((await call(OFF, { token: "bob-token", id: "n_none" })).denied, true);
   });
 });
 
