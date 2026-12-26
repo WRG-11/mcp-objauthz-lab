@@ -9,7 +9,7 @@ code, not just this lab's.
 ## What's here
 
 [`semgrep/mcp-object-authz.yml`](semgrep/mcp-object-authz.yml) holds 22
-[Semgrep](https://semgrep.dev) rules covering the shapes from the eighteen lab
+[Semgrep](https://semgrep.dev) rules covering shapes from the twenty-two lab
 scenarios. Twelve of the twenty-two run against **Python as well as
 JavaScript/TypeScript**: three shared rules declare both, and nine `-py`
 siblings carry the shapes whose JavaScript spelling cannot parse as Python
@@ -86,7 +86,7 @@ PascalCase/camelCase casing, `:=` short declarations) doesn't parse as
 JavaScript or Python, and a rule with an unparseable pattern silently stops
 matching in *every* language it declares.
 
-Three of the eighteen scenarios are covered (S1, S2, S7); the honest gap is S7
+Three of the twenty-two scenarios are covered (S1, S2, S7); the honest gap is S7
 itself — Go's most common unscoped-fetch shape is a raw SQL string
 (`db.QueryRow("SELECT ... WHERE id = $1", id)`), and a tenant key's absence
 inside a string literal isn't something Semgrep can reliably see. The rule
@@ -195,6 +195,21 @@ then fails the job if any finding is present. See
 The `path` input must name an existing file or directory inside the calling
 workflow's `GITHUB_WORKSPACE`.
 
+A rule that runs over its time limit on a file reports nothing for that file, and
+semgrep still exits 0. The action therefore warns, and names the files and rules in the
+job summary. Two inputs control this:
+
+| Input | Default | Effect |
+|---|---|---|
+| `timeout` | `60` | Seconds one rule may spend on one file. `0` means no limit |
+| `fail-on-timeout` | `false` | `true` fails the job when a rule ran over the limit |
+
+Semgrep's own default is 5 seconds. 60 comes from the slowest files of 54 public
+repositories: seven ran over 20 seconds with an earlier form of the S6 rule, and with
+the present one the slowest, 244 KB, took 49 seconds, start-up included. A scan grows
+longer only where a rule is that slow. On two of those files the S4 rule did not finish
+in 300 seconds either, so no limit covers everything.
+
 ## Honest results — this is not a magic bullet
 
 Two ways this was validated, with different outcomes, both worth knowing
@@ -224,8 +239,9 @@ of the 13 there were then flagged (S2, S4, S6, S7, S8, S9, S10, S11, S13). S1, S
 and S12 are missed.** S14 and S15 were added on 2026-12-24, and a
 scan of the same source that day flags S15 as well. S16 followed on 2026-12-25 and is missed: its check sits behind the
 toggle too. S17, added the same day, is flagged. S18, also that day, is missed for the
-same reason as S16. That makes 11 of the 18 scenarios. S14 has
-no rule; see below. S1 and S5 have their guard call behind the toggle; S3
+same reason as S16. S19 to S22 were added on 2026-12-26, and a scan that day with
+semgrep 1.190.0 flags none of them: they have no rule, and their solutions say why. That makes 11 of the 22 scenarios. S14 has
+no rule either; see below. S1 and S5 have their guard call behind the toggle; S3
 and S12 have their per-item scope filter in the fixed branch of a toggle
 ternary, and the batch rule is silent when such a filter exists. Two earlier
 counts were wrong in opposite
@@ -383,6 +399,23 @@ that runs before the read and takes `args.id`, such as `assertNoteAccess(session
 or `authorize(session, args.id)`, is not counted, while the same call with `args.noteId`
 or a local `id` is.
 
+### The S6 write rules leave out test files
+
+`mcp-write-parent-from-client-argument` and its Python sibling do not read `*.test.*`,
+`*.spec.*`, `test_*.py`, `*_test.py`, `conftest.py`, `__tests__/`, `tests/`, `test/` and
+`spec/`. A test creates its own tenants, so the key in it is nobody's input.
+
+On 54 public repositories the two rules had 415 findings, and 340 were in such files.
+Semgrep skips `tests/` and `test/` by default when it walks a directory, which covers 104
+of them. The other 236 were left to read. The GitHub Action leaves out test files for every rule
+and had already dropped 332 of the 340.
+
+54 of the 415 were read by hand: 42 from ordinary source files and 12 from test files. 8 were
+real, all in source files. None of the 42 is lost.
+
+Server code that lives in one of these directories is not read by these two rules. The
+path counts from the directory that is scanned, so a project inside a `test/` directory is read.
+
 ### False alarms of the S1, S3 and S4 rules on public code
 
 Measured on 2026-12-24 with semgrep 1.190.0 over 54 public repositories: 10,118
@@ -416,6 +449,98 @@ The narrowing has a price, marked `MISSED` in
   only with an empty object on the wide side. `undefined` or an empty list there is
   missed, and so is the Python spelling. This form added no finding on the 33 files.
   It is a false alarm when the caller's own org is bound outside the ternary.
+
+## The call log and its Sigma rules
+
+Both servers write one JSON line per `tools/call` and `resources/read`, to stderr
+or to the file named by `LAB_CALL_LOG`:
+
+```json
+{"time":"2026-12-25T03:00:00.000Z","mcp_method":"tools/call","tool":"note_delete","caller_id":"u_bob","caller_org":"org_globex","caller_role":"user","caller_scopes":"collections:read,collections:write,integrations:read,integrations:write,notes:read,notes:write","transport":"http","outcome":"ok","object_org":"org_acme","object_shared":false,"needed_scope":"notes:write","secret_returned":false}
+```
+
+The line gives no verdict. It puts the caller's org next to the org of the record
+that was returned or written, and the rules in [`sigma/`](sigma/) compare them:
+
+| Rule | Fires when |
+|---|---|
+| [`mcp-call-touches-another-orgs-record.yml`](sigma/mcp-call-touches-another-orgs-record.yml) | `object_org` differs from `caller_org`, the record was not shared, and it is neither an admin in the admin tool nor an anonymous call over stdio |
+| [`mcp-caller-uses-several-quota-keys.yml`](sigma/mcp-caller-uses-several-quota-keys.yml) | one caller is counted under two or more quota keys within ten minutes (S11) |
+| [`mcp-signed-token-issued-for-another-service.yml`](sigma/mcp-signed-token-issued-for-another-service.yml) | the server accepted a signed token whose audience is not this server (S17) |
+| [`mcp-key-wrote-without-the-scope.yml`](sigma/mcp-key-wrote-without-the-scope.yml) | a write needed a scope (`needed_scope`) that `caller_scopes` does not hold (S14) |
+| [`mcp-call-returned-a-stored-secret.yml`](sigma/mcp-call-returned-a-stored-secret.yml) | `secret_returned` is true (S15) |
+
+The first rule names the admin tool of this lab, `note_admin_get`. On another server
+that name means nothing: put the tools there that are meant to reach every
+organization. The description of the rule says how, and what happens if one is missing.
+
+The caller is the user the server accepted during the call, else the one the bearer
+token in the headers belongs to. It is never read from the arguments: the SDK drops
+an argument the tool does not declare, so a forged token in one would otherwise
+silence the rule or put the blame on somebody else.
+
+`needed_scope` follows from the store method that wrote, not from the tool: a tool that
+forgot the check would have forgotten to announce the scope too. `secret_returned` is
+true when a value or a field name in the answer equals a secret the call read or set.
+Neither the secret nor the name of the field is written.
+
+`token_audience` stands on the line after the server accepted a signed token, and
+`session_owner` on every line over HTTP. Both hold a name, never a token; an
+audience the lab does not know is written as a hash. `incomplete` names the error
+when a part of the line could not be read, or says `StoreNotUsed` when the tool
+succeeded without the store that reports to the log. The rules cannot be relied on
+for such a line.
+
+Measured on 2026-12-25 with 431 request sequences, each sent to a vulnerable and to a
+fixed server over HTTP. A sequence counts as an attack when the vulnerable server gave
+out or changed something that the fixed one did not:
+
+| | Attacks that fire | Permitted sequences that fire |
+|---|---|---|
+| S1 to S4, S6 to S10, S12, S13, S16 to S18 | 139 of 139 | 0 of 339 |
+| S5 | 8 of 12 | 0 of 6 |
+| S11 | 8 of 8 | 8 of 56 |
+| S14 | 3 of 3 | 0 of 12 |
+| S15 | 3 of 3 | 0 of 3 |
+| All | 161 of 165 | 8 of 416 |
+
+- The 4 missed ones are ordinary users who read a note of their own organization through
+  the admin tool. `caller_role` and `tool` show it, but no rule asks for it.
+- The 8 false alarms are users who created notes from two or three addresses and stayed
+  under the quota, as someone does who changes networks. The log cannot tell that from
+  the start of an S11 attack: both are one caller under several quota keys.
+
+S19 to S22 are not in these numbers. In their vulnerable builds the line names another
+organization next to the caller's, which `test/call-log.test.js` checks, and that is what the
+first rule compares.
+
+The rules ran as SQL over the lines the server wrote, not in a SIEM. The requests are the
+lab's own, and the author of the rules wrote them. Real traffic will give other
+numbers.
+
+What this does not show:
+
+- A request the HTTP endpoint refuses (401 in S16, 404 in S18) never reaches a tool
+  and leaves no line, so failed attempts are not counted.
+- S18 is seen by the first rule, because the line names the caller of the request and
+  not the owner of the MCP session. A session taken over by a colleague of the same
+  organization stays silent; `session_owner` then differs from `caller_id`. The same
+  goes for S21: a colleague served by the first caller's client looks like any other call.
+- A genuine share grant looks like a forged one (S9), so redeeming one across
+  organizations fires. So does support staff whose role is not named admin. The rules
+  list these as false positives.
+- An anonymous call over stdio is taken for the person who started the process. Behind
+  a bridge that puts the server on the network that is wrong, and S16 stays silent.
+  This was not tried with a real bridge.
+- The rules use this lab's field names. They are examples, not rules for other servers.
+- `secret_returned` misses a secret inside a longer text and one that did not come
+  through the store. A read names no `needed_scope`, so a read without the scope
+  leaves no trace.
+- Comparing two fields converts to Splunk and ES|QL. The Lucene and EQL
+  converters reject it.
+- A leak that carries no record leaves no foreign org in the line. Examples are a copy saved
+  under the caller's org and the bare text of a note. An answer that only confirms an id
+  leaves none either.
 
 ## A real-world referent — and what it caught the rules missing
 

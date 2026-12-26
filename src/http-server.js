@@ -1,11 +1,13 @@
-// Streamable-HTTP entry point for the lab — the transport S10, S11, S16 and S18 need.
+// Streamable-HTTP entry point for the lab — the transport S10, S11, S16, S18, S20 and S22 need.
 //
  // `server.js` (stdio) is the default for local use. This variant runs the SAME
  // tools and store over the MCP streamable-HTTP transport, so a tool call
  // carries the underlying HTTP request's headers in `extra.requestInfo.headers`.
  // That is the surface S10 (note_get_scoped, forwarded-header-as-scope) and
  // S11 (note_create_limited, XFF quota bypass) need; over stdio there is no
- // requestInfo and both silently fall back to the session.
+ // requestInfo and both silently fall back to the session. S20 (archive_list) reads
+ // the caller's archive key from a header as well. S22 compares an MCP tool with a REST
+ // route for the same operation, GET /api/notes/<id>/markdown, which only exists here.
  //
  // Run:  node src/http-server.js            (binds 127.0.0.1; PORT defaults to 3010)
  // Set HOST explicitly only when a non-loopback listener is intentional. A client that
@@ -29,6 +31,9 @@ import { registerTools } from "./tools.js";
 import { sessionFromHeaders, AuthnError } from "./auth.js";
 import { readModes, describeModes } from "./modes.js";
 import { hostCheck } from "./host-check.js";
+import { createSink, logCalls } from "./call-log.js";
+import { applyToolPolicy } from "./tool-policy.js";
+import { handleMarkdownRoute } from "./note-markdown.js";
 
 const modes = readModes(process.env);
 const port = Number(process.env.PORT ?? 3010);
@@ -41,6 +46,7 @@ const { version } = JSON.parse(
 );
 
 const store = createStore();
+const sink = createSink();
 
 // session id -> { transport, owner }: one MCP server per session, one store for all.
 // The owner is the caller who opened the session, or null when nobody was named.
@@ -48,7 +54,9 @@ const sessions = new Map();
 
 async function openSession(owner) {
   const server = new McpServer({ name: "mcp-objauthz-lab", version });
-  registerTools(server, store, modes, owner);
+  const logged = logCalls(server, store, sink, owner);
+  applyToolPolicy(server, modes);
+  registerTools(server, logged, modes, owner);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: () => randomUUID(),
     onsessioninitialized: (id) => { sessions.set(id, { transport, owner }); },
@@ -104,6 +112,8 @@ const httpServer = createServer(async (req, res) => {
     res.writeHead(401, { "www-authenticate": "Bearer", "content-type": "text/plain" }).end("authentication required");
     return;
   }
+  // S22: the REST entrance. Everything else is MCP.
+  if (handleMarkdownRoute(req, res, store, modes, caller)) return;
   const body = req.method === "POST" ? await readBody(req) : undefined;
   if (body === TOO_LARGE) {
     res.writeHead(413, { "content-type": "text/plain" }).end("request body too large");

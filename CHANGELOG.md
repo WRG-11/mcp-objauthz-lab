@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mcp-write-parent-from-client-argument` and its Python sibling took a call that names
   only a permission (`requireScope(session, "notes:write")`) for a check of the
   destination. It says what the key may do, not where.
+- That change had made the S6 rule slow. A file over the 20-second limit we scan with
+  reports nothing for the rule: on 54 public repositories 14 of its 360 findings went
+  missing this way. All were in three large test files and came back with a longer limit. It
+  now reads the arguments only of calls named for a scope or a permission, and finds
+  all 14 within the limit. Those files took 7 to 17 seconds with the rule before both
+  changes, 33 to 52 with the slow one, and take 19 to 21 now. One 244 KB file still
+  runs over the limit.
 - `detection/README.md` counted 21 rules in `mcp-object-authz.yml`; there are 22.
 - The tests and the PoC start the HTTP server on `127.0.0.1` even when `HOST` is set in
   the shell, and the server's startup line names the real port under `PORT=0`.
@@ -90,6 +97,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The GitHub Action says when a scan is incomplete. A rule that runs over semgrep's time
+  limit reports nothing for that file, and the action showed a file with a real S6 bug
+  as clean. It now warns, lists files and rules in the job summary, and has two inputs:
+  `timeout` (60 seconds; semgrep's default is 5) and `fail-on-timeout` (off).
+- Both servers write one JSON line per call, to stderr or to `LAB_CALL_LOG`: the
+  caller's org next to the org of the record that was returned or written, the scopes
+  of the key next to the scope a write needed, and whether a stored secret left. No
+  token, argument, secret or note text is written. The caller is the one the server
+  accepted, never a claim in the arguments.
+- Five Sigma rules in `detection/sigma/` that read this log. They cover all 22
+  scenarios in this lab and use its field names. An admin is left out only in
+  the admin tool, which the first rule names and another server has to replace.
+- S22, a check that stands on the REST route and not on the MCP tool for the same operation
+  (`src/note-markdown.js`, `note_markdown`, `LAB_S22`, CWE-424). The HTTP server has a
+  route `GET /api/notes/<id>/markdown` for it.
+- S21, a client that the first caller opened serves everybody (`note_list_pooled`,
+  `LAB_S21`, CWE-488).
+- S20, a missing credential is replaced by the server's own (`archive_list`, `LAB_S20`,
+  CWE-636). `src/archive.js` plays the second service that asks for it.
+- S19, a tool that is turned off is hidden from the list and still runs
+  (`src/tool-policy.js`, `support_note_lookup`, `LAB_S19`, CWE-862). S19 to S22 follow
+  published advisories, linked in their solutions. They have no Semgrep rule.
+- S18's pages say that MCP has sessions only up to protocol version 2025-11-25, and what
+  becomes of the bug in 2026-07-28, where a handle in a tool argument takes their place.
 - S18, an MCP session continued by another user (`src/http-server.js`,
   `note_list_session`, `LAB_S18`, CWE-639). The HTTP server now keeps one MCP session
   per client instead of one for everybody. It follows published advisories in two
@@ -158,6 +189,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `mcp-write-parent-from-client-argument` and its Python sibling leave out test files.
+  On 54 public repositories 340 of their 415 findings were in one. `detection/README.md`
+  lists the paths, and what this misses.
 - The lab needs Node.js 22 or newer: Node.js 20 left support on 2026-04-30. CI
   runs the tests and the PoC on 22 and on 26.
 - The README is shorter: 748 lines down to 315. The scenario walkthroughs, the

@@ -6,7 +6,7 @@
 
 A vulnerable-by-design [MCP](https://modelcontextprotocol.io) server for practising
 object-level authorization bugs (BOLA / IDOR, [CWE-639](https://cwe.mitre.org/data/definitions/639.html),
-[CWE-862](https://cwe.mitre.org/data/definitions/862.html)) in MCP tools. Eighteen hands-on
+[CWE-862](https://cwe.mitre.org/data/definitions/862.html)) in MCP tools. Twenty-two hands-on
 scenarios, each one a different variant of the bug, each with a vulnerable build and a
 fixed build.
 
@@ -19,14 +19,14 @@ npm install && npm run poc    # Node.js 22 or newer
 ```
 
 The PoC is an MCP client. It starts the server on your machine and sends the same
-cross-tenant request to both builds. Two rows of its 66-row output:
+cross-tenant request to both builds. Two rows of its 84-row output:
 
 ```
   SC   BUILD  ACTION                                         OUTCOME   EXPECT    OK
-  S2   vuln   note_search  scope-as-param (Alice→org_globex) LEAKED    LEAKED    ✓
-  S2   fixed  note_search  scope-as-param (Alice→org_globex) SCOPED    SCOPED    ✓
+  S2   vuln   note_search  scope-as-param (Alice→org_globex) LEAKED    LEAKED    yes
+  S2   fixed  note_search  scope-as-param (Alice→org_globex) SCOPED    SCOPED    yes
 
-  Two-way gate: PASS (66/66 rows OK)
+  Two-way gate: PASS (84/84 rows OK)
 ```
 
 Same caller, same request: the vulnerable build returns another tenant's notes, the fixed
@@ -77,6 +77,10 @@ open [`solutions/`](solutions/). Each runs locally in under 5 minutes.
 | [S16](challenges/s16.md) | Anonymous endpoint: an HTTP server that never asks who is calling |
 | [S17](challenges/s17.md) | Token issued for another service: the audience claim is never read |
 | [S18](challenges/s18.md) | Session continued by another user: the session id is taken as proof of who is asking |
+| [S19](challenges/s19.md) | Turned-off tool still runs: the restriction is on the list, not on the call |
+| [S20](challenges/s20.md) | Credential fallback: a missing key is replaced by the server's own (HTTP transport) |
+| [S21](challenges/s21.md) | Shared client: the first caller's identity serves everybody after |
+| [S22](challenges/s22.md) | The other door: the check stands on the REST route, not on the MCP tool (HTTP transport) |
 
 Walkthroughs with hints and answers are in [`docs/scenarios.md`](docs/scenarios.md).
 
@@ -86,15 +90,15 @@ Requirements: Node.js 22 or later.
 
 ```bash
 npm install
-npm test    # 154 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
-npm run poc # 66-row two-way gate: the tools/resources wired end-to-end over MCP
+npm test    # 241 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
+npm run poc # 84-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```
 
-The full output, all 66 rows, is in [`docs/poc-output.md`](docs/poc-output.md).
+The full output, all 84 rows, is in [`docs/poc-output.md`](docs/poc-output.md).
 
 The PoC is a real MCP client. It spawns the server on your machine, over stdio
-and, for the HTTP scenarios (S10, S11, S16 and S18), over HTTP on `127.0.0.1`, with no third
+and, for the HTTP scenarios (S10, S11, S16, S18, S20 and S22), over HTTP on `127.0.0.1`, with no third
 party. It runs a two-way gate per scenario: in the `vuln` build the exploit
 succeeds; in the `fixed` build it is blocked and legitimate same-org access still
 works (no false positive).
@@ -106,7 +110,7 @@ are not emitted as findings.
 
 The final `ALL` rows apply that same two-way discipline to the whole server at
 once. With every scenario `fixed`, each cross-tenant route is closed while legitimate
-access (an admin's cross-org read, a user's own note) still works. Each S1-S18
+access (an admin's cross-org read, a user's own note) still works. Each S1-S22
 arm deliberately pins one toggle and leaves the rest at their `vuln` default, so
 without these rows the hardened build that [Run modes](#run-modes) tells you to run
 would have no coverage at all.
@@ -124,14 +128,17 @@ execution, and outbound requests, one covers a stored secret in a tool result, t
 same rule as JavaScript/TypeScript or as a `-py` sibling, which matters because the
 reference MCP SDKs ship in both.
 
-Measured against this lab's own source on 2026-12-25, the rules report a line in the
-handlers of 11 of the 18 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13, S15, S17). S14 has no rule.
+Measured against this lab's own source on 2026-12-26, the rules report a line in the
+handlers of 11 of the 22 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13, S15, S17). S14 and
+S19 to S22 have no rule.
 S1, S3, S5, S12, S16 and S18 have their fix written in the same handler behind a runtime toggle, which the
 rules deliberately read as present.
 An earlier count listed S1 as flagged; that finding was on `note_get`, a correctly
 authorized handler, and is fixed. Scanned on 2026-12-23, the rules produce zero
 findings on the compiled `@modelcontextprotocol/sdk` 1.32.2, with a planted canary
-proving the scan reached it; two rules timed out on its `types.js`. The
+proving the scan reached it; two rules timed out on its `types.js`.
+Semgrep gives each rule a time limit per file (5 seconds by default). A rule that runs over it reports
+nothing for that file, so for large files raise `--timeout` and check the scan's `errors`. The GitHub Action below does both. The
 per-scenario breakdown is in [`detection/README.md`](detection/README.md) and the
 measurement notes are in [`docs/detection-notes.md`](docs/detection-notes.md).
 
@@ -161,16 +168,16 @@ single report with a severity per finding.
 
 ## Run modes
 
-The lab is a multi-tenant note server exposing twenty-eight MCP tools and one MCP resource
-across eighteen independent authorization scenarios. Each scenario has its own toggle, `LAB_S1`
-to `LAB_S18`, and every toggle defaults to `vuln`. Run all scenarios in their fixed state:
+The lab is a multi-tenant note server exposing thirty-two MCP tools and one MCP resource
+across twenty-two independent authorization scenarios. Each scenario has its own toggle, `LAB_S1`
+to `LAB_S22`, and every toggle defaults to `vuln`. Run all scenarios in their fixed state:
 
 ```bash
 # Linux / macOS
-LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed LAB_S16=fixed LAB_S17=fixed LAB_S18=fixed npm start
+LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed LAB_S16=fixed LAB_S17=fixed LAB_S18=fixed LAB_S19=fixed LAB_S20=fixed LAB_S21=fixed LAB_S22=fixed npm start
 
 # Windows PowerShell
-$env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; $env:LAB_S14='fixed'; $env:LAB_S15='fixed'; $env:LAB_S16='fixed'; $env:LAB_S17='fixed'; $env:LAB_S18='fixed'; npm start
+$env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; $env:LAB_S14='fixed'; $env:LAB_S15='fixed'; $env:LAB_S16='fixed'; $env:LAB_S17='fixed'; $env:LAB_S18='fixed'; $env:LAB_S19='fixed'; $env:LAB_S20='fixed'; $env:LAB_S21='fixed'; $env:LAB_S22='fixed'; npm start
 ```
 
 What each toggle changes, and how to isolate one scenario, is in
@@ -283,9 +290,30 @@ A genuine token, issued for a different service, is accepted. `note_list_signed`
 
 ## Scenario S18 — Session continued by another user
 
-An MCP session is continued for anyone who sends its id. `src/http-server.js` and
+An MCP session is continued for anyone who sends its id (protocol versions up to 2025-11-25). `src/http-server.js` and
 `note_list_session`, CWE-639, toggle `LAB_S18`.
 [Challenge](challenges/s18.md), [walkthrough](docs/scenarios.md#scenario-s18--session-continued-by-another-user).
+
+## Scenario S19 (turned-off tool still runs)
+
+A tool that is missing from the list can still be called. `src/tool-policy.js` and
+`support_note_lookup`, CWE-862, toggle `LAB_S19`.
+[Challenge](challenges/s19.md), [walkthrough](docs/scenarios.md#scenario-s19-turned-off-tool-still-runs).
+
+## Scenario S20 (credential fallback)
+
+A request without a key is served with the server's own. `archive_list`, CWE-636, toggle `LAB_S20`.
+[Challenge](challenges/s20.md), [walkthrough](docs/scenarios.md#scenario-s20-credential-fallback).
+
+## Scenario S21 (shared client)
+
+A client opened for the first caller serves the ones after. `note_list_pooled`, CWE-488, toggle `LAB_S21`.
+[Challenge](challenges/s21.md), [walkthrough](docs/scenarios.md#scenario-s21-shared-client).
+
+## Scenario S22 (the other door)
+
+A REST route checks the owner, and the MCP tool for the same operation does not. `note_markdown`, CWE-424, toggle `LAB_S22`.
+[Challenge](challenges/s22.md), [walkthrough](docs/scenarios.md#scenario-s22-the-other-door).
 
 ## Safety / scope
 
@@ -294,7 +322,7 @@ it as a starting point for real code. Run it locally for learning only.
 
 Everything in it is synthetic. The orgs and users are made up, and so are their notes
 and tokens; there is no real target. The PoC talks only to the server processes it
-spawns: over stdio and, for S10, S11, S16 and S18, over HTTP on `127.0.0.1`.
+spawns: over stdio and, for S10, S11, S16, S18, S20 and S22, over HTTP on `127.0.0.1`.
 
 ## Contributing
 
@@ -302,7 +330,7 @@ The most useful contribution to a detection ruleset is a false positive:
 a rule that fires on correctly authorized code. A gate wider than the defect
 it targets gets switched off, and a switched-off rule protects nothing, so
 those are treated as real defects here. Misses are just as welcome; the rules
-flag 11 of the 18 scenarios against this lab's own source and
+flag 11 of the 22 scenarios against this lab's own source and
 [`detection/README.md`](detection/README.md) says why.
 
 There is an issue template for each, and questions can go in an issue as well. [`CONTRIBUTING.md`](CONTRIBUTING.md) has

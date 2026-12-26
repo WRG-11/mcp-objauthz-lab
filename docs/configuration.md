@@ -22,8 +22,18 @@ Each scenario is controlled by an independent env var (all default to `"vuln"`):
 | `LAB_S16` | S16: `workspace_report` and the HTTP endpoint | Nobody is asked for a token; the report covers every tenant | The endpoint answers 401 without a known bearer token, and the report covers the caller's organization |
 | `LAB_S17` | S17: `note_list_signed` | A token issued for the calendar opens the notes | `jwtVerify` gets the `audience` of this server and refuses it |
 | `LAB_S18` | S18: the HTTP endpoint, seen through `note_list_session` | A request with another user's session id continues that session | The session is continued only for the user who opened it; everyone else gets 404 |
+| `LAB_S19` | S19: `tools/call`, seen through `support_note_lookup` | A tool that is turned off is missing from `tools/list` and still runs | The call is asked too, and answers as for an unknown tool |
+| `LAB_S20` | S20: `archive_list` | Without an `X-Archive-Key` header the server uses its own key, which opens every organization (HTTP) | A missing key is refused |
+| `LAB_S21` | S21: `note_list_pooled` | The client that the first caller opened serves everybody | A client per call |
+| `LAB_S22` | S22: `note_markdown` | The owner of the note is checked on `GET /api/notes/<id>/markdown` and not in the tool | The operation behind both checks it |
 
-The HTTP server (`src/http-server.js`, used by S10, S11, S16 and S18) also reads:
+Both servers write one JSON line per call:
+
+| Var | Default | Effect |
+|---|---|---|
+| `LAB_CALL_LOG` | stderr | File the [call log](../detection/README.md#the-call-log-and-its-sigma-rules) is appended to |
+
+The HTTP server (`src/http-server.js`, used by S10, S11, S16, S18, S20 and S22) also reads:
 
 | Var | Default | Effect |
 |---|---|---|
@@ -35,23 +45,23 @@ Run all scenarios in their fixed state:
 
 ```bash
 # Linux / macOS
-LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed LAB_S16=fixed LAB_S17=fixed LAB_S18=fixed npm start
+LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed LAB_S16=fixed LAB_S17=fixed LAB_S18=fixed LAB_S19=fixed LAB_S20=fixed LAB_S21=fixed LAB_S22=fixed npm start
 
 # Windows PowerShell
-$env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; $env:LAB_S14='fixed'; $env:LAB_S15='fixed'; $env:LAB_S16='fixed'; $env:LAB_S17='fixed'; $env:LAB_S18='fixed'; npm start
+$env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; $env:LAB_S14='fixed'; $env:LAB_S15='fixed'; $env:LAB_S16='fixed'; $env:LAB_S17='fixed'; $env:LAB_S18='fixed'; $env:LAB_S19='fixed'; $env:LAB_S20='fixed'; $env:LAB_S21='fixed'; $env:LAB_S22='fixed'; npm start
 ```
 
 Isolate one scenario (e.g. test only S2):
 
 ```bash
-LAB_S2=vuln LAB_S1=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed LAB_S16=fixed LAB_S17=fixed LAB_S18=fixed npm start
+LAB_S2=vuln LAB_S1=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed LAB_S16=fixed LAB_S17=fixed LAB_S18=fixed LAB_S19=fixed LAB_S20=fixed LAB_S21=fixed LAB_S22=fixed npm start
 ```
 
 ## Transport and deployment boundary
 
 The default `src/server.js` uses local `stdio`; `src/http-server.js` listens on
-`127.0.0.1` unless `HOST` is set. S10 and S11 need an HTTP request header; S16
-and S18 need the endpoint itself, so they cannot be exercised through the default `stdio` transport. The HTTP
+`127.0.0.1` unless `HOST` is set. S10, S11 and S20 need an HTTP request header; S22 needs a REST
+route to compare with; S16 and S18 need the endpoint itself, so they cannot be exercised through the default `stdio` transport. The HTTP
 server is a teaching transport whose MCP sessions never expire. It authenticates
 its endpoint only under `LAB_S16=fixed` and compares a session's owner only under
 `LAB_S18=fixed`. Treat its per-call synthetic token as lab input, not as a

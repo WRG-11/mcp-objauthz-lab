@@ -868,6 +868,18 @@ rules:
   - javascript
   - typescript
   severity: WARNING
+  # A test creates its own tenants, so the key in it is no caller's choice.
+  paths:
+    exclude:
+    - '*.test.*'
+    - '*.spec.*'
+    - 'test_*.py'
+    - '*_test.py'
+    - 'conftest.py'
+    - '**/__tests__/**'
+    - '**/tests/**'
+    - '**/test/**'
+    - '**/spec/**'
   message: "A create/save call takes its parent or tenant key from a caller-supplied argument rather than the authenticated session. A caller can then plant an object inside a tenant they do not belong\
     \ to (foreign-parent injection) even when every read path is correctly scoped. Bind the parent to the session's own scope, or verify membership of the supplied value before writing. CWE-639 \
     \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent\n"
@@ -888,24 +900,28 @@ rules:
   - pattern-not: '$STORE.$METHOD({ ..., $KEY: $CALL(...), ... })'
   - pattern-not-inside:
       patterns:
-      - pattern-either:
-        - pattern: |
-            $CHECK();
-            ...
-            $STORE.$METHOD({ ..., $KEY: $VAL, ... })
-        # A call that names a permission ("notes:write") and no id asks what the key
-        # may do, not where. The S1 rule draws the same line.
-        - patterns:
-          - pattern: |
-              $CHECK($...WHAT);
-              ...
-              $STORE.$METHOD({ ..., $KEY: $VAL, ... })
-          - metavariable-regex:
-              metavariable: $...WHAT
-              regex: (?s)^(?!.*["'][\w.-]+:[\w.:*-]+["'])|.*((?<![\w.])id\b|(?<!user)(?<!caller)(?<!actor)Id\b|(?<!user)(?<!caller)(?<!actor)_id\b)
+      - pattern: |
+          $CHECK(...);
+          ...
+          $STORE.$METHOD({ ..., $KEY: $VAL, ... })
       - metavariable-regex:
           metavariable: $CHECK
-          regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)[A-Z_].*$
+          regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)(?!\w*(scope|permission)s?$)[A-Z_].*$
+  # A call named for a scope or a permission asks what the key may do, not where. It
+  # counts only when it is also given an id. Reading the arguments of every check, by
+  # any name, took four times as long and ran into the time limit on large files.
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $PERMIT(..., $ARG, ...);
+          ...
+          $STORE.$METHOD({ ..., $KEY: $VAL, ... })
+      - metavariable-regex:
+          metavariable: $PERMIT
+          regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)\w*(scope|permission)s?$
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?s).*((?<![\w.])id\b|(?<!user)(?<!caller)(?<!actor)Id\b|(?<!user)(?<!caller)(?<!actor)_id\b)
   # A local variable that holds the session's own scope is the corrected form.
   # One that is assigned again may hold the caller's value and still counts.
   - pattern-not-inside:
@@ -1248,6 +1264,18 @@ rules:
   languages:
   - python
   severity: WARNING
+  # A test creates its own tenants, so the key in it is no caller's choice.
+  paths:
+    exclude:
+    - '*.test.*'
+    - '*.spec.*'
+    - 'test_*.py'
+    - '*_test.py'
+    - 'conftest.py'
+    - '**/__tests__/**'
+    - '**/tests/**'
+    - '**/test/**'
+    - '**/spec/**'
   message: "A create/save call takes its parent or tenant key from a caller-supplied argument rather than the authenticated session. A caller can then plant an object inside a tenant they do not belong\
     \ to (foreign-parent injection) even when every read path is correctly scoped. Bind the parent to the session's own scope, or verify membership of the supplied value before writing. CWE-639 \
     \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent\n"
@@ -1267,24 +1295,28 @@ rules:
   - pattern-not: '$STORE.$METHOD(..., $KEY = $CALL(...), ...)'
   - pattern-not-inside:
       patterns:
-      - pattern-either:
-        - pattern: |
-            $CHECK()
-            ...
-            $STORE.$METHOD(..., $KEY = $VAL, ...)
-        # A call that names a permission ("notes:write") and no id asks what the key
-        # may do, not where. The S1 rule draws the same line.
-        - patterns:
-          - pattern: |
-              $CHECK($...WHAT)
-              ...
-              $STORE.$METHOD(..., $KEY = $VAL, ...)
-          - metavariable-regex:
-              metavariable: $...WHAT
-              regex: (?s)^(?!.*["'][\w.-]+:[\w.:*-]+["'])|.*((?<![\w.])id\b|(?<!user)(?<!caller)(?<!actor)Id\b|(?<!user)(?<!caller)(?<!actor)_id\b)
+      - pattern: |
+          $CHECK(...)
+          ...
+          $STORE.$METHOD(..., $KEY = $VAL, ...)
       - metavariable-regex:
           metavariable: $CHECK
-          regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)
+          regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)(?!\w*(scope|permission)s?$)
+  # A call named for a scope or a permission asks what the key may do, not where. It
+  # counts only when it is also given an id. Reading the arguments of every check, by
+  # any name, took four times as long and ran into the time limit on large files.
+  - pattern-not-inside:
+      patterns:
+      - pattern: |
+          $PERMIT(..., $ARG, ...)
+          ...
+          $STORE.$METHOD(..., $KEY = $VAL, ...)
+      - metavariable-regex:
+          metavariable: $PERMIT
+          regex: (?i)^(require|assert|ensure|check|verify|authorize|can|must)\w*(scope|permission)s?$
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?s).*((?<![\w.])id\b|(?<!user)(?<!caller)(?<!actor)Id\b|(?<!user)(?<!caller)(?<!actor)_id\b)
   # A local variable that holds the session's own scope is the corrected form.
   # One that is assigned again may hold the caller's value and still counts.
   - pattern-not-inside:

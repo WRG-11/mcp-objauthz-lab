@@ -27,7 +27,7 @@ The same outlier in published software: [this advisory](https://github.com/OneUp
 describes one endpoint without the ownership check its siblings have. An earlier
 fix had covered the siblings and missed it.
 
-> The server exposes twenty-eight tools in total; the ones that belong to the
+> The server exposes thirty-two tools in total; the ones that belong to the
 > later scenarios are vulnerable in their own default state. Run
 > [`challenges/s1.md`](../challenges/s1.md)'s Setup command, which pins them to
 > `fixed`, or this scenario has more than one answer.
@@ -500,6 +500,11 @@ compares the session's owner with the caller first.
 This is S1 one layer below the tools: the session is an object, its id finds it, and
 nobody asks whose it is. S16 is the step before, where no caller is asked for at all.
 
+MCP has sessions in protocol versions up to 2025-11-25, which is what the lab speaks.
+Version 2026-07-28 removed them, and a server that keeps state hands out a handle that
+comes back as a tool argument. The mistake moves with it: see
+[the solution](../solutions/s18.md#later-protocol-versions).
+
 **Challenge:** You are Bob, with a valid token, and a proxy log showed you the id of
 Alice's session. Read Acme's notes.
 
@@ -507,9 +512,77 @@ See [`challenges/s18.md`](../challenges/s18.md).
 
 ---
 
+## Scenario S19 (turned-off tool still runs)
+
+Tool: `support_note_lookup`, decided in `src/tool-policy.js`  Class: CWE-862, a restriction on the list and not on the call  Toggle: `LAB_S19`
+
+The operator turned a support tool off. Both builds leave it out of `tools/list`. The
+vulnerable build still runs it for anyone who knows the name, and the tool opens any
+organization's note, because being off was its only protection. The fixed build asks the
+same question on `tools/call` and answers as if the tool did not exist.
+
+In S5 nobody wrote the rule. Here the rule exists, and one of two places applies it.
+
+Challenge: You are Bob, and an old bug report names the tool. Read Acme's note.
+
+See [`challenges/s19.md`](../challenges/s19.md).
+
+---
+
+## Scenario S20 (credential fallback)
+
+Tool: `archive_list`, over HTTP  Class: CWE-636, a missing credential is replaced by the server's own  Toggle: `LAB_S20`
+
+The archive is a second service with its own keys. The caller sends one in the
+`X-Archive-Key` header and the server passes it on. The vulnerable build uses the server's
+key when the header is missing, and that key opens every organization. The fixed build
+refuses. A wrong key is refused in both.
+
+In S16 nobody asks who is calling. Here the caller is known, and the credential that is
+missing is a second one.
+
+Challenge: You are Bob, with a valid token and an archive key for Globex. See the
+archived notes of all three organizations.
+
+See [`challenges/s20.md`](../challenges/s20.md).
+
+---
+
+## Scenario S21 (shared client)
+
+Tool: `note_list_pooled`  Class: CWE-488, a client opened for one user serves the others  Toggle: `LAB_S21`
+
+The tool keeps its connection open to answer faster. The connection carries the identity
+of the caller it was opened for, and the vulnerable build keeps one for the whole process.
+Whoever comes later gets the first caller's notes. The fixed build opens a client from the
+session it has just checked.
+
+S18 needs the id of somebody's session. Here an ordinary request is enough.
+
+Challenge: Alice has used the tool. You are Bob. Read Acme's notes.
+
+See [`challenges/s21.md`](../challenges/s21.md).
+
+---
+
+## Scenario S22 (the other door)
+
+Tool: `note_markdown`, next to `GET /api/notes/<id>/markdown`  Class: CWE-424, a check on one of two ways to an operation  Toggle: `LAB_S22`
+
+What was forgotten here is not a sibling tool, as in S14, but an entrance. The REST route
+asks whose note it is and then calls the operation. The MCP tool calls the operation
+directly, so the route's check never runs. The fixed build checks inside the operation,
+where both entrances meet.
+
+Challenge: You are Bob, and the route refuses you Acme's note. Read it as Markdown.
+
+See [`challenges/s22.md`](../challenges/s22.md).
+
+---
+
 ## Proposed exercise: relationship reassignment after a checked create
 
-This is a design draft, not one of the eighteen implemented toggles. A server
+This is a design draft, not one of the twenty-two implemented toggles. A server
 may validate a related project when creating a task, then accept a new
 `projectId` in an update without resolving that project under the same tenant.
 Checking the task being edited protects the target task; it does not prove

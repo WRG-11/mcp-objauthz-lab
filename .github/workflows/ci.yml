@@ -39,6 +39,10 @@ jobs:
           node --check src/auth.js
           node --check src/store.js
           node --check src/tools.js
+          node --check src/call-log.js
+          node --check src/tool-policy.js
+          node --check src/archive.js
+          node --check src/note-markdown.js
           node --check poc/exploit.js
           node --check test/auth.test.js
           node --check test/store.test.js

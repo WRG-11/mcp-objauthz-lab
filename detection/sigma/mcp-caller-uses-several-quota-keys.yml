@@ -1,0 +1,43 @@
+title: MCP Call Counted Against a Quota Key
+id: 2d64c0b7-91fe-4c1a-8a35-0be7f49d2c18
+name: mcp_call_with_quota_key
+status: experimental
+description: Base rule for the correlation below. On its own it matches ordinary traffic.
+author: WRG-11
+date: 2026-12-25
+logsource:
+  product: mcp-objauthz-lab
+  service: call_log
+detection:
+  selection:
+    quota_key|exists: true
+  condition: selection
+level: informational
+---
+title: One MCP Caller Uses Several Quota Keys
+id: c85e2f10-6a7d-4b39-b0f4-19a3d7c4e562
+status: experimental
+description: |
+  One authenticated caller was counted under two or more quota keys within ten
+  minutes, which happens when the key is a value the caller can choose, such as
+  X-Forwarded-For. Written for the call log of this lab (src/call-log.js).
+references:
+  - https://github.com/WRG-11/mcp-objauthz-lab
+  - https://cwe.mitre.org/data/definitions/290.html
+author: WRG-11
+date: 2026-12-25
+correlation:
+  type: value_count
+  rules:
+    - mcp_call_with_quota_key
+  group-by:
+    - caller_id
+  timespan: 10m
+  condition:
+    field: quota_key
+    gte: 2
+falsepositives:
+  - A quota keyed on the address, and a caller who changes networks or uses two devices.
+    The line does not say which of the two it was. The rule fires on the second address,
+    also when the caller stays within the quota.
+level: medium

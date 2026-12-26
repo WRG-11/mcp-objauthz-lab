@@ -1,0 +1,42 @@
+title: MCP Call Wrote With a Key That Lacks the Scope
+id: 2b6e8d14-95af-4c73-8a20-6f0d3e7b91c5
+status: experimental
+description: |
+  An MCP call changed a record, and the key it was made with does not carry the scope
+  that such a change needs. The record may well be the caller's own: what was passed
+  is the limit put on the key.
+
+  Written for the call log of this lab (src/call-log.js). Its limits:
+  - needed_scope follows from the store method that wrote. A record type for which the
+    log knows no scope is never reported.
+  - Reads name no scope.
+  - Sigma cannot ask whether one list contains another, so each scope is spelled out.
+    A new scope needs its own two lines here.
+  - caller_scopes has to be on every line that carries needed_scope. In ES|QL a missing
+    field turns the filter into null, and the rule then matches nothing.
+references:
+  - https://github.com/WRG-11/mcp-objauthz-lab
+  - https://cwe.mitre.org/data/definitions/862.html
+author: WRG-11
+date: 2026-12-25
+logsource:
+  product: mcp-objauthz-lab
+  service: call_log
+detection:
+  collections_needed:
+    needed_scope|contains: "collections:write"
+  collections_held:
+    caller_scopes|contains: "collections:write"
+  integrations_needed:
+    needed_scope|contains: "integrations:write"
+  integrations_held:
+    caller_scopes|contains: "integrations:write"
+  notes_needed:
+    needed_scope|contains: "notes:write"
+  notes_held:
+    caller_scopes|contains: "notes:write"
+  condition: (collections_needed and not collections_held) or (integrations_needed and not integrations_held) or (notes_needed and not notes_held)
+falsepositives:
+  - A server that accepts a caller without telling the log which scopes the key carries.
+    The line then says caller_scopes unknown.
+level: high

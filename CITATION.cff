@@ -6,8 +6,8 @@ title: >-
   mcp-objauthz-lab: a vulnerable-by-design MCP server and Semgrep ruleset for
   object-level authorization flaws
 abstract: >-
-  A self-hostable synthetic Model Context Protocol server carrying eighteen planted
-  object-level authorization flaws (BOLA/IDOR, CWE-639 and CWE-862), one per
+  A self-hostable synthetic Model Context Protocol server carrying twenty-two
+  planted object-level authorization flaws (BOLA/IDOR, CWE-639 and CWE-862), one per
   challenge, together with a Semgrep ruleset that detects the same code shapes
   in real MCP server source. The ruleset covers JavaScript and TypeScript;
   seventeen of its rules target Python, and eight further languages have

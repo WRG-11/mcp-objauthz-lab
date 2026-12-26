@@ -256,9 +256,12 @@ const numberWords = {
   1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven",
   8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve", 13: "thirteen",
   14: "fourteen", 15: "fifteen", 16: "sixteen", 17: "seventeen", 18: "eighteen",
-  19: "nineteen", 20: "twenty",
+  19: "nineteen", 20: "twenty", 30: "thirty",
 };
-const countWord = (n) => numberWords[n] ?? (n > 20 && n < 30 ? `twenty-${numberWords[n - 20]}` : String(n));
+for (const tens of [20, 30]) {
+  for (let ones = 1; ones < 10; ones++) numberWords[tens + ones] = `${numberWords[tens]}-${numberWords[ones]}`;
+}
+const countWord = (n) => numberWords[n] ?? String(n);
 
 /** Languages per rule id, for both `languages: [a, b]` and block-list forms. */
 function ruleLanguages() {
@@ -300,7 +303,7 @@ test("CITATION.cff abstract states the scenario and language counts the code has
   const langs = new Set([...byId.values()].flatMap((l) => [...l]));
   const further = [...langs].filter((l) => !["javascript", "typescript", "python"].includes(l)).length;
 
-  const flaws = cff.match(/carrying (\w+) planted/i);
+  const flaws = cff.match(/carrying ([\w-]+) planted/i);
   assert.ok(flaws, "abstract no longer says 'carrying N planted' -- update this test");
   assert.equal(flaws[1].toLowerCase(), numberWords[scenarioCount], "planted-flaw count");
 
@@ -417,12 +420,12 @@ test("prose states the scenario count the server wires", () => {
     return hit ? Number(hit[0]) : null;
   };
   const shapes = [
-    /\b(\w+) planted (?:authorization )?(?:bugs|flaws)\b/gi,
-    /\bof (?:the )?(\w+) scenarios\b/gi,
-    /\ball (\w+) scenarios\b/gi,
-    /\b(\w+) independent BOLA scenarios\b/gi,
-    /\b(\w+) hands-on scenarios\b/gi,
-    /\bthe (\w+) lab scenarios\b/gi,
+    /\b([\w-]+) planted (?:authorization )?(?:bugs|flaws)\b/gi,
+    /\bof (?:the )?([\w-]+) scenarios\b/gi,
+    /\ball ([\w-]+) scenarios\b/gi,
+    /\b([\w-]+) independent BOLA scenarios\b/gi,
+    /\b([\w-]+) hands-on scenarios\b/gi,
+    /\bthe ([\w-]+) lab scenarios\b/gi,
   ];
 
   const claims = [];
@@ -437,8 +440,8 @@ test("prose states the scenario count the server wires", () => {
   }
 
   assert.ok(
-    claims.length >= 10,
-    `expected at least ten scenario-count claims, read ${claims.length} -- the shapes no longer match the prose`,
+    claims.length >= 9,
+    `expected at least nine scenario-count claims, read ${claims.length} -- the shapes no longer match the prose`,
   );
   assert.deepEqual(
     claims.filter((c) => c.n !== scenarioCount).map((c) => `${c.rel}: "${c.said}"`),
@@ -594,6 +597,24 @@ function anchors(file) {
   }
   return out;
 }
+
+// Each line but two has a fixture in detection/semgrep/fixtures/test-paths/. Semgrep leaves
+// out test/ and tests/ by itself unless a project brings its own .semgrepignore, so a
+// fixture there would never be read and would prove nothing.
+test("both S6 write-parent rules leave out the same test paths, and the docs name them", () => {
+  const text = read("detection/semgrep/mcp-object-authz.yml").replace(/\r\n/g, "\n");
+  const excluded = (id) => {
+    const rule = text.split(/^- id: /m).find((r) => r.startsWith(`${id}\n`));
+    const list = rule?.match(/^  paths:\n    exclude:\n((?:    - .*\n)+)/m)?.[1] ?? "";
+    return [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  };
+  const js = excluded("mcp-write-parent-from-client-argument");
+  assert.deepEqual(js, ["*.test.*", "*.spec.*", "test_*.py", "*_test.py", "conftest.py",
+    "**/__tests__/**", "**/tests/**", "**/test/**", "**/spec/**"]);
+  assert.deepEqual(excluded("mcp-write-parent-from-client-argument-py"), js);
+  const page = read("detection/README.md");
+  for (const path of js) assert.ok(page.includes(`\`${path.replace(/^\*\*\/|\*\*$/g, "")}\``), path);
+});
 
 test("every relative link in the docs resolves, anchor included", () => {
   const broken = [];

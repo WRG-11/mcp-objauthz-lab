@@ -2,7 +2,7 @@
 
 Thanks for looking. This repo is two things that need different kinds of help:
 
-- a deliberately vulnerable MCP server (`src/`) with eighteen planted bugs and
+- a deliberately vulnerable MCP server (`src/`) with twenty-two planted bugs and
   a challenge per bug (`challenges/`), and
 - a **Semgrep ruleset** (`detection/`) that finds those same bugs in real MCP
   servers.
@@ -27,7 +27,7 @@ noise. When reporting one, the minimal reproducing snippet matters more than
 the explanation.
 
 A miss (a real authorization bug the rules walked past) is just as welcome.
-The rules currently flag 11 of the 18 scenarios against this lab's own source;
+The rules currently flag 11 of the 22 scenarios against this lab's own source;
 `detection/README.md` explains why, honestly, and that limitation is a
 starting point rather than a defence.
 
