@@ -15,6 +15,7 @@ import { createStore } from "../src/store.js";
 import { registerTools } from "../src/tools.js";
 import { readModes } from "../src/modes.js";
 import { createSink, formatLine, logCalls } from "../src/call-log.js";
+import { applyToolPolicy } from "../src/tool-policy.js";
 import { resolveSession } from "../src/auth.js";
 import { issueToken, SERVICES } from "../src/identity.js";
 
@@ -33,6 +34,7 @@ async function lab({ modes = FIXED, write, prepare, extend, owner = "alice-token
   const sink = createSink("unused", { append, warn: (text) => warnings.push(text) });
   const session = owner && resolveSession(store, owner);
   const logged = logCalls(server, store, sink, session);
+  applyToolPolicy(server, modes);
   registerTools(server, logged, modes, session);
   extend?.(server, logged);
 
@@ -101,6 +103,9 @@ const EXPLOITS = {
   s15: [call("integration_get", { token: A, id: "i_acme_1" })],
   s16: [call("workspace_report", {})],
   s17: [call("note_list_signed", { access_token: calendarToken })],
+  s19: [call("support_note_lookup", { token: B, id: "n_acme_1" })],
+  s20: [call("archive_list", { token: B })],
+  s21: [call("note_list_pooled", { token: A }), call("note_list_pooled", { token: B })],
 };
 
 const ORDINARY = [
@@ -121,6 +126,8 @@ const ORDINARY = [
   call("note_list_signed", { access_token: notesToken }),
   call("workspace_report", {}, as(A)),
   call("note_list_session", {}, as(A)),
+  call("archive_list", { token: A }, { "x-archive-key": "lab-not-a-real-key-archive-acme" }),
+  call("note_list_pooled", { token: A }),
   call("note_delete", { token: A, id: "n_acme_2" }),
 ];
 
@@ -128,7 +135,7 @@ const foreign = (r) => r.object_org !== undefined && r.object_org !== r.caller_o
 
 test("the exploit list covers every scenario", () => {
   // S18 is not a call but whose session it arrives in; it has a test of its own below.
-  assert.deepEqual([...Object.keys(EXPLOITS), "s18"], Object.keys(FIXED));
+  assert.deepEqual([...Object.keys(EXPLOITS), "s18"].sort(), Object.keys(FIXED).sort());
 });
 
 test("every exploit leaves one line per call, and names another org where it crosses one", async () => {
@@ -146,11 +153,11 @@ test("every exploit leaves one line per call, and names another org where it cro
   }
 });
 
-test("eighteen ordinary calls write eighteen lines, and only the admin's names another org", async () => {
+test("twenty ordinary calls write twenty lines, and only the admin's names another org", async () => {
   const t = await lab();
   for (const c of ORDINARY) await t.run(c);
-  assert.equal(ORDINARY.length, 18);
-  assert.equal(t.lines.length, 18);
+  assert.equal(ORDINARY.length, 20);
+  assert.equal(t.lines.length, 20);
   assert.deepEqual(t.records().filter(foreign).map((r) => [r.tool, r.caller_role]), [
     ["note_admin_get", "admin"],
   ]);
@@ -863,7 +870,12 @@ test("over stdio the log goes to stderr, or to LAB_CALL_LOG, and never to stdout
 test("both servers register their tools behind the log", () => {
   for (const file of ["server.js", "http-server.js"]) {
     const src = readFileSync(join(ROOT, "src", file), "utf8");
-    assert.match(src, /registerTools\(server, logCalls\(server, (createStore\(\)|store, sink, owner)\), modes/, file);
+    // The log first, then the tool policy: a call the policy refuses is logged too.
+    assert.match(
+      src,
+      /const (\w+) = logCalls\(server, (?:createStore\(\)|store, sink, owner)\);\s+applyToolPolicy\(server, modes\);\s+registerTools\(server, \1, modes/,
+      file,
+    );
     assert.equal(src.split("registerTools(").length, 2, file);
   }
 });

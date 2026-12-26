@@ -30,13 +30,17 @@
 //   note_list_signed  ← S17 planted bug: accepts a token issued for another service
 //   note_list_session  — correct itself; S18's planted bug is in src/http-server.js, which
 //     continues a session for anyone who knows its id
+//   support_note_lookup  — turned off by the operator; S19's planted bug is in
+//     src/tool-policy.js, which hides it from the list and still runs it
+//   archive_list  ← S20 planted bug: uses the server's archive key when the caller sends none
+//   note_list_pooled  ← S21 planted bug: keeps the first caller's client for everybody
 //
 // Resource inventory:
 //
 //   note://{token}/{orgId}/{noteId}  ← S8 planted bug: scope read from the URI
 //     the caller wrote, instead of the session (resources/read surface)
 //
-// Each scenario is gated by its own mode flag (modes.s1..s18 = "vuln" | "fixed").
+// Each scenario is gated by its own mode flag (modes.s1..s21 = "vuln" | "fixed").
 // Scenarios are independent: you can set any combination to "fixed" to isolate one.
 
 import { z } from "zod";
@@ -52,6 +56,7 @@ import {
   NotFoundError,
 } from "./auth.js";
 import { issueToken, verifyToken, SERVICES } from "./identity.js";
+import { listArchive, SERVER_ARCHIVE_KEY } from "./archive.js";
 
 // ── result helpers (MCP tool result shape) ─────────────────────────────────
 const ok = (obj) => ({
@@ -96,7 +101,7 @@ const unavailable = (kind = "note") => {
  * Register every tool on the server.
  * @param {import("@modelcontextprotocol/sdk/server/mcp.js").McpServer} server
  * @param {ReturnType<import("./store.js").createStore>} store
- * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed", s14: "vuln"|"fixed", s15: "vuln"|"fixed", s16: "vuln"|"fixed", s17: "vuln"|"fixed", s18: "vuln"|"fixed" }} modes
+ * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed", s14: "vuln"|"fixed", s15: "vuln"|"fixed", s16: "vuln"|"fixed", s17: "vuln"|"fixed", s18: "vuln"|"fixed", s19: "vuln"|"fixed", s20: "vuln"|"fixed", s21: "vuln"|"fixed" }} modes
  * @param {ReturnType<typeof resolveSession> | null} [sessionOwner] who opened the MCP session; HTTP only
  */
 export function registerTools(server, store, modes, sessionOwner = null) {
@@ -936,6 +941,80 @@ export function registerTools(server, store, modes, sessionOwner = null) {
       if (!sessionOwner) throw new AuthnError("this session was opened without a user");
       requireScope(sessionOwner, "notes:read");
       return ok(store.listNotesByOrg(sessionOwner.orgId));
+    }),
+  );
+
+  // ── S19: support_note_lookup ───────────────────────────────────────────────
+  // The planted bug is in src/tool-policy.js, not here. The operator turned this tool
+  // off, and being off is its only protection: it opens any organization's note.
+  server.registerTool(
+    "support_note_lookup",
+    {
+      description: "Support staff only: open a note of any customer by its id.",
+      inputSchema: { token: z.string(), id: z.string() },
+    },
+    guard(async ({ token, id }) => {
+      const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
+      return ok(store.getNote(id) ?? unavailable());
+    }),
+  );
+
+  // ── S20: archive_list ──────────────────────────────────────────────────────
+  // THE SERVER'S KEY FILLS IN FOR A MISSING ONE (CWE-636, not failing securely).
+  //
+  // The archive is a second service with keys of its own. The caller sends theirs in
+  // the X-Archive-Key header, and this tool passes it on. The server also holds a key,
+  // for a job that has no caller. The bug is the fallback between the two: a request
+  // without a key is not refused, it is served with the strongest key there is.
+  //
+  // S16 is a different mistake: there nobody asks who is calling. Here the caller is
+  // known and the key is asked for. Leaving it out is what opens the door.
+  //
+  //   Exploit: sign in as Bob, call archive_list, and send no X-Archive-Key.
+  server.registerTool(
+    "archive_list",
+    {
+      description: "List archived notes. Send your archive key in the X-Archive-Key header.",
+      inputSchema: { token: z.string() },
+    },
+    guard(async ({ token }, extra) => {
+      const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
+      const sent = extra?.requestInfo?.headers?.["x-archive-key"];
+      if (modes.s20 === "fixed" && !sent) throw new AuthnError("no archive key in the request"); // ← THE FIX
+      return ok(listArchive(sent || SERVER_ARCHIVE_KEY));
+    }),
+  );
+
+  // ── S21: note_list_pooled ──────────────────────────────────────────────────
+  // ONE CALLER'S CLIENT SERVES EVERYBODY (CWE-488).
+  //
+  // Opening a client is slow, so the server keeps it. But the client carries the
+  // identity it was opened with, and the place it is kept in belongs to the process.
+  // Every check above it passes: Bob's token is valid, and he asks for his own notes.
+  // The answer comes from the client that Alice opened.
+  //
+  // S18 needs the id of somebody's session. This needs nothing: Bob sends an ordinary
+  // request, and sees another organization if somebody else was there first.
+  //
+  //   Exploit: wait until Alice has called note_list_pooled, then call it as Bob.
+  const openClient = (session) => ({ listNotes: () => store.listNotesByOrg(session.orgId) });
+
+  server.registerTool(
+    "note_list_pooled",
+    {
+      description: "List the notes in your organization over a connection that stays open.",
+      inputSchema: { token: z.string() },
+    },
+    guard(async ({ token }) => {
+      const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
+      const client =
+        modes.s21 === "fixed"
+          ? openClient(session) // ← THE FIX
+          : store.getSharedClient(() => openClient(session));
+      return ok(client.listNotes());
     }),
   );
 }

@@ -21,6 +21,9 @@
 //   LAB_S16            — S16: workspace_report and the HTTP endpoint ask for no caller ("anonymous endpoint")
 //   LAB_S17            — S17: note_list_signed accepts a token issued for another service ("token audience")
 //   LAB_S18            — S18: the HTTP endpoint continues a session for anyone who knows its id ("session owner", HTTP-only)
+//   LAB_S19            — S19: a tool the operator turned off is hidden from the list and still runs ("turned-off tool")
+//   LAB_S20            — S20: archive_list uses the server's own key when the caller sends none ("credential fallback")
+//   LAB_S21            — S21: note_list_pooled keeps the first caller's client for everybody ("shared client")
 //
 // Each scenario is independent: set all to "fixed" to run the fully hardened server,
 // or mix vuln/fixed to isolate one scenario at a time.
@@ -38,6 +41,7 @@ import { createStore } from "./store.js";
 import { registerTools } from "./tools.js";
 import { readModes, describeModes } from "./modes.js";
 import { logCalls } from "./call-log.js";
+import { applyToolPolicy } from "./tool-policy.js";
 
 // Read the version from package.json rather than restating it here. The two
 // had already drifted apart: package.json said 3.1.0 while the version this
@@ -55,7 +59,9 @@ const server = new McpServer({
   version,
 });
 
-registerTools(server, logCalls(server, createStore()), modes);
+const store = logCalls(server, createStore());
+applyToolPolicy(server, modes);
+registerTools(server, store, modes);
 
 const transport = new StdioServerTransport();
 await server.connect(transport);

@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SERVER = join(HERE, "..", "src", "server.js");
 const HTTP_SERVER = join(HERE, "..", "src", "http-server.js");
 const fixedEnv = Object.fromEntries(
-  Array.from({ length: 18 }, (_, index) => [`LAB_S${index + 1}`, "fixed"]),
+  Array.from({ length: 21 }, (_, index) => [`LAB_S${index + 1}`, "fixed"]),
 );
 
 async function call(client, name, args) {

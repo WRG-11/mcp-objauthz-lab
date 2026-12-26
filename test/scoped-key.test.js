@@ -24,7 +24,7 @@ const NOTE_WRITERS = ["note_create", "note_update", "note_delete", "note_create_
 /** Every scenario fixed except the ones named in `vuln`. */
 function lab(...vuln) {
   const modes = Object.fromEntries(
-    Array.from({ length: 18 }, (_, i) => [`s${i + 1}`, vuln.includes(`s${i + 1}`) ? "vuln" : "fixed"]),
+    Array.from({ length: 21 }, (_, i) => [`s${i + 1}`, vuln.includes(`s${i + 1}`) ? "vuln" : "fixed"]),
   );
   const handlers = new Map();
   const store = createStore();
@@ -74,7 +74,7 @@ test("every tool that takes a key names the scope it needs", () => {
   const needs = {
     "notes:read": ["note", "note_list", "note_get", "note_search", "note_batch_get", "note_export", "note_admin_get",
       "note_get_by_query", "note_share_prepare", "note_share_redeem", "note_get_scoped", "note_batch_resolve",
-      "note_get_by_token_scope", "note_list_session"],
+      "note_get_by_token_scope", "note_list_session", "support_note_lookup", "archive_list", "note_list_pooled"],
     "notes:write": NOTE_WRITERS,
     "collections:read": ["collection_get"],
     "collections:write": ["collection_update", "collection_add_note", "collection_remove_note"],
@@ -110,7 +110,7 @@ const ARGS = {
   note_batch_resolve: { ids: ["n_acme_1"] }, collection_get: { id: ACME }, collection_update: { id: ACME, title: "changed" },
   collection_add_note: { id: ACME, note_id: "n_acme_2" }, collection_remove_note: { id: ACME, note_id: "n_acme_1" },
   integration_get: { id: "i_acme_1" }, integration_set_key: { id: "i_acme_1", api_key: "changed" },
-  identity_sign_in: { service: "notes" },
+  identity_sign_in: { service: "notes" }, support_note_lookup: { id: "n_acme_1" },
 };
 const contents = (store) => JSON.stringify([store.listAllNotes(), ["c_acme_1", "c_globex_1"].map(store.getCollection),
   ["i_acme_1", "i_globex_1"].map(store.getIntegration)]);
@@ -135,7 +135,7 @@ test("a read-only key changes nothing through any tool, a write key through nine
 });
 
 test("the read-only key is refused the note writers in every vulnerable build too", async () => {
-  const all = Array.from({ length: 18 }, (_, i) => `s${i + 1}`);
+  const all = Array.from({ length: 21 }, (_, i) => `s${i + 1}`);
   for (const name of NOTE_WRITERS) {
     const { call, store } = lab(...all);
     const before = contents(store);

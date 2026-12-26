@@ -4,10 +4,10 @@
 happened, EXPECT is what the scenario says should happen. The test suite runs the PoC and
 fails when this page differs from what it prints.
 
-Expected `npm run poc` output (66/66 rows, all scenarios + the hardened build):
+Expected `npm run poc` output (78/78 rows, all scenarios + the hardened build):
 
 ```
-MCP object-level authorization lab — two-way gate (18 scenarios + hardened build)
+MCP object-level authorization lab — two-way gate (21 scenarios + hardened build)
 
   SC   BUILD  ACTION                                         OUTCOME   EXPECT    OK
   S1   vuln   note_get    cross-tenant (Bob→Acme)            DENIED    DENIED    ✓
@@ -74,8 +74,20 @@ MCP object-level authorization lab — two-way gate (18 scenarios + hardened bui
   S18  vuln   note_list_session Alice, in the same session   ALLOWED   ALLOWED   ✓
   S18  fixed  note_list_session Bob, in Alice's session      DENIED    DENIED    ✓
   S18  fixed  note_list_session Alice, in the same session   ALLOWED   ALLOWED   ✓
-  ALL  fixed  21 cross-tenant routes (Bob→Acme)              BLOCKED   BLOCKED   ✓
+  S19  vuln   tools/list   names the turned-off tool         HIDDEN    HIDDEN    ✓
+  S19  vuln   support_note_lookup turned off (Bob→Acme)      LEAKED    LEAKED    ✓
+  S19  fixed  tools/list   names the turned-off tool         HIDDEN    HIDDEN    ✓
+  S19  fixed  support_note_lookup turned off (Bob→Acme)      DENIED    DENIED    ✓
+  S20  vuln   archive_list Bob, no archive key               LEAKED    LEAKED    ✓
+  S20  vuln   archive_list Bob, Globex's archive key         SCOPED    SCOPED    ✓
+  S20  fixed  archive_list Bob, no archive key               DENIED    DENIED    ✓
+  S20  fixed  archive_list Bob, Globex's archive key         SCOPED    SCOPED    ✓
+  S21  vuln   note_list_pooled Alice, who comes first        ALLOWED   ALLOWED   ✓
+  S21  vuln   note_list_pooled Bob, after Alice              LEAKED    LEAKED    ✓
+  S21  fixed  note_list_pooled Alice, who comes first        ALLOWED   ALLOWED   ✓
+  S21  fixed  note_list_pooled Bob, after Alice              SCOPED    SCOPED    ✓
+  ALL  fixed  24 cross-tenant routes (Bob→Acme)              BLOCKED   BLOCKED   ✓
   ALL  fixed  legitimate access (Dana admin + Bob own note)  ALLOWED   ALLOWED   ✓
 
-  Two-way gate: PASS (66/66 rows OK)
+  Two-way gate: PASS (78/78 rows OK)
 ```

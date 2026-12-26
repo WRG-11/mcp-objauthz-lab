@@ -69,7 +69,18 @@ but forgets to check *whether you may touch this object*":
   after it must compare `aud` with this server's own identifier.
 - [ ] An MCP session continued by its id (→ S18). Find where `Mcp-Session-Id` looks up
   a transport. The caller must be authenticated on every request, not only on the
-  first, and must be the user who opened the session. Check GET and DELETE too.
+  first, and must be the user who opened the session. Check GET and DELETE too. This applies to protocol
+  versions up to 2025-11-25. Later ones have no session: ask the same of every handle
+  that a tool takes as an argument, such as a task, chat or workflow id.
+- [ ] A restriction on the tool list only (→ S19). Find what filters `tools/list`: a
+  read-only mode, a list of enabled tools, access rights. The same condition must stand
+  on the way to `tools/call`. Call a hidden tool by name.
+- [ ] A credential with a fallback (→ S20). Where the server passes a caller's key on,
+  leave the key out, leave half of it out, and send an empty one. Each has to be an
+  error, never the server's own key.
+- [ ] A client that outlives the request (→ S21). List what is created once per process
+  and what it was created with. Then call as two users, one after the other, in both
+  orders.
 - [ ] The siblings a fix did not touch (→ S1). When a changelog or commit says an
   authorization bug was fixed, read the neighbouring handlers that the commit left
   alone.

@@ -106,9 +106,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the key next to the scope a write needed, and whether a stored secret left. No
   token, argument, secret or note text is written. The caller is the one the server
   accepted, never a claim in the arguments.
-- Five Sigma rules in `detection/sigma/` that read this log. They cover all 18
+- Five Sigma rules in `detection/sigma/` that read this log. They cover all 21
   scenarios in this lab and use its field names. An admin is left out only in
   the admin tool, which the first rule names and another server has to replace.
+- S21, a client that the first caller opened serves everybody (`note_list_pooled`,
+  `LAB_S21`, CWE-488).
+- S20, a missing credential is replaced by the server's own (`archive_list`, `LAB_S20`,
+  CWE-636). `src/archive.js` plays the second service that asks for it.
+- S19, a tool that is turned off is hidden from the list and still runs
+  (`src/tool-policy.js`, `support_note_lookup`, `LAB_S19`, CWE-862). S19 to S21 follow
+  published advisories, linked in their solutions. They have no Semgrep rule.
+- S18's pages say that MCP has sessions only up to protocol version 2025-11-25, and what
+  becomes of the bug in 2026-07-28, where a handle in a tool argument takes their place.
 - S18, an MCP session continued by another user (`src/http-server.js`,
   `note_list_session`, `LAB_S18`, CWE-639). The HTTP server now keeps one MCP session
   per client instead of one for everybody. It follows published advisories in two

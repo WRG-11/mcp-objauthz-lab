@@ -86,6 +86,9 @@ export function createStore() {
   // S11: per-client creation quota map
   const quotas = new Map();
 
+  // S21: the one client that is kept for the life of the process
+  let sharedClient;
+
   return {
     getOrg:  (id) => orgs.get(id),
     getUser: (id) => users.get(id),
@@ -96,6 +99,10 @@ export function createStore() {
     listAllNotes: () => [...notes.values()],
 
     getNote: (id) => notes.get(id),
+
+    // ── S21 surface ─────────────────────────────────────────────────────────
+    // Opens a client the first time and hands the same one out from then on.
+    getSharedClient: (open) => (sharedClient ??= open()),
 
     // ── S7 surface ──────────────────────────────────────────────────────────
     // Shaped like an ORM repository's findOneBy({ ... }): it matches on EVERY
