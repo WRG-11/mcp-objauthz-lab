@@ -497,8 +497,8 @@ S19 to S22 are not in these numbers. In their vulnerable builds the line names a
 organization next to the caller's, which `test/call-log.test.js` checks, and that is what the
 first rule compares.
 
-The rules ran as SQL over the lines the server wrote, not in a SIEM, and the requests
-are the lab's own, written by the author of the rules. Real traffic will give other
+The rules ran as SQL over the lines the server wrote, not in a SIEM. The requests are the
+lab's own, and the author of the rules wrote them. Real traffic will give other
 numbers.
 
 What this does not show:
@@ -521,9 +521,9 @@ What this does not show:
   leaves no trace.
 - Comparing two fields converts to Splunk and ES|QL. The Lucene and EQL
   converters reject it.
-- A leak that carries no record leaves no foreign org in the line: a copy saved
-  under the caller's org, the bare text of a note, or an answer that only
-  confirms an id.
+- A leak that carries no record leaves no foreign org in the line. Examples are a copy saved
+  under the caller's org and the bare text of a note. An answer that only confirms an id
+  leaves none either.
 
 ## A real-world referent — and what it caught the rules missing
 

@@ -24,8 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only a permission (`requireScope(session, "notes:write")`) for a check of the
   destination. It says what the key may do, not where.
 - That change had made the S6 rule slow. A file over the 20-second limit we scan with
-  reports nothing for the rule: on 54 public repositories 14 of its 360 findings, in
-  three large test files, went missing this way, and came back with a longer limit. It
+  reports nothing for the rule: on 54 public repositories 14 of its 360 findings went
+  missing this way. All were in three large test files and came back with a longer limit. It
   now reads the arguments only of calls named for a scope or a permission, and finds
   all 14 within the limit. Those files took 7 to 17 seconds with the rule before both
   changes, 33 to 52 with the slow one, and take 19 to 21 now. One 244 KB file still
