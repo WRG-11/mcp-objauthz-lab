@@ -128,9 +128,9 @@ execution, and outbound requests, one covers a stored secret in a tool result, t
 same rule as JavaScript/TypeScript or as a `-py` sibling, which matters because the
 reference MCP SDKs ship in both.
 
-Measured against this lab's own source on 2026-12-25, the rules report a line in the
-handlers of 11 of the first 18 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13, S15, S17). S14 has no rule.
-S19 to S22 have no rule and are newer than that scan.
+Measured against this lab's own source on 2026-12-26, the rules report a line in the
+handlers of 11 of the 22 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13, S15, S17). S14 and
+S19 to S22 have no rule.
 S1, S3, S5, S12, S16 and S18 have their fix written in the same handler behind a runtime toggle, which the
 rules deliberately read as present.
 An earlier count listed S1 as flagged; that finding was on `note_get`, a correctly
@@ -330,7 +330,7 @@ The most useful contribution to a detection ruleset is a false positive:
 a rule that fires on correctly authorized code. A gate wider than the defect
 it targets gets switched off, and a switched-off rule protects nothing, so
 those are treated as real defects here. Misses are just as welcome; the rules
-flag 11 of the first 18 scenarios against this lab's own source and
+flag 11 of the 22 scenarios against this lab's own source and
 [`detection/README.md`](detection/README.md) says why.
 
 There is an issue template for each, and questions can go in an issue as well. [`CONTRIBUTING.md`](CONTRIBUTING.md) has
