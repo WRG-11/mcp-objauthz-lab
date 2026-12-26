@@ -3,17 +3,17 @@
 `mcp-objauthz-lab` is a **deliberately vulnerable, synthetic teaching lab** for
 practising object-level authorization (BOLA / cross-tenant IDOR) review in Model
 Context Protocol (MCP) servers. It ships a minimal multi-tenant MCP server with
-twenty-one intentionally planted authorization flaws (scenarios
-S1-S21, each an independent tool or resource handler) plus a hunt-checklist. All
+twenty-two intentionally planted authorization flaws (scenarios
+S1-S22, each an independent tool or resource handler) plus a hunt-checklist. All
 data is synthetic — no real users, secrets, or production systems; the server
 is meant to be run locally.
 
 ## The planted flaws are intentional — do not report them
 
-All twenty-one planted authorization bugs are the point of the exercise (see the
-[hunt checklist](docs/hunt-checklist.md) and the `LAB_MODE` / `LAB_S1`-`LAB_S21` toggles). They are
+All twenty-two planted authorization bugs are the point of the exercise (see the
+[hunt checklist](docs/hunt-checklist.md) and the `LAB_MODE` / `LAB_S1`-`LAB_S22` toggles). They are
 not vulnerabilities. Note that every toggle **defaults to `vuln`**, so a server
-started with no environment set has all twenty-one live, and that is intended.
+started with no environment set has all twenty-two live, and that is intended.
 
 ## Reporting an *unintended* issue
 

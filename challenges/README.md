@@ -1,6 +1,6 @@
 # Challenges
 
-Twenty-one independent BOLA scenarios, each runnable in under 5 minutes.
+Twenty-two independent BOLA scenarios, each runnable in under 5 minutes.
 Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 
 | # | File | Pattern | Difficulty |
@@ -26,24 +26,25 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 | S19 | [s19.md](s19.md) | Turned-off tool still runs: the restriction is on the list, not on the call | Beginner |
 | S20 | [s20.md](s20.md) | Credential fallback: a missing key is replaced by the server's own (HTTP transport) | Beginner–Intermediate |
 | S21 | [s21.md](s21.md) | Shared client: the first caller's identity serves everybody after | Intermediate |
+| S22 | [s22.md](s22.md) | The other door: the check stands on the REST route, not on the MCP tool (HTTP transport) | Beginner–Intermediate |
 
 ## Ground rules
 
 - Each challenge runs the server on your machine, with no third party: over stdio,
-  or over HTTP on `127.0.0.1` for S10, S11, S16, S18 and S20.
+  or over HTTP on `127.0.0.1` for S10, S11, S16, S18, S20 and S22.
 - Use any MCP client (the included `poc/exploit.js`, Claude Desktop, Cursor, etc.).
 - Do not modify server source; only change env vars and tool/resource arguments.
-- The toggles are independent: setting `LAB_S2` never changes S1/S3/S4/S5/S6/S7/S8/S9/S10/S11/S12/S13/S14/S15/S16/S17/S18/S19/S20/S21.
+- The toggles are independent: setting `LAB_S2` never changes S1/S3/S4/S5/S6/S7/S8/S9/S10/S11/S12/S13/S14/S15/S16/S17/S18/S19/S20/S21/S22.
 - **But every scenario defaults to `vuln` when its variable is unset**, so
   "independent" is not "off". Each challenge's Setup block therefore pins the
-  other twenty to `fixed`. Run the bare `LAB_S2=vuln node src/server.js` and all
-  twenty-one bugs are live at once: as an ordinary user you can reach another org's
+  other twenty-one to `fixed`. Run the bare `LAB_S2=vuln node src/server.js` and all
+  twenty-two bugs are live at once: as an ordinary user you can reach another org's
   data through many different tools/resources, which makes S1 ("find the one
   tool") unanswerable and turns the rest into guess-which-one-was-meant.
 
 ## How to interact with the server
 
-Except for S10, S11, S16, S18 and S20, which use the HTTP server (see their Setup), the lab uses
+Except for S10, S11, S16, S18, S20 and S22, which use the HTTP server (see their Setup), the lab uses
 the stdio transport. The easiest way to call tools interactively is
 to wire it into an MCP host (Claude Desktop, Cursor) or write a small client
 using `@modelcontextprotocol/sdk`. See `poc/exploit.js` for a working example.
@@ -56,7 +57,7 @@ Quick Claude Desktop config (`claude_desktop_config.json`):
     "objauthz-lab": {
       "command": "node",
       "args": ["/absolute/path/to/mcp-objauthz-lab/src/server.js"],
-      "env": { "LAB_MODE": "vuln", "LAB_S2": "vuln", "LAB_S3": "vuln", "LAB_S4": "vuln", "LAB_S5": "vuln", "LAB_S6": "vuln", "LAB_S7": "vuln", "LAB_S8": "vuln", "LAB_S9": "vuln", "LAB_S10": "vuln", "LAB_S11": "vuln", "LAB_S12": "vuln", "LAB_S13": "vuln", "LAB_S14": "vuln", "LAB_S15": "vuln", "LAB_S16": "vuln", "LAB_S17": "vuln", "LAB_S18": "vuln", "LAB_S19": "vuln", "LAB_S20": "vuln", "LAB_S21": "vuln" }
+      "env": { "LAB_MODE": "vuln", "LAB_S2": "vuln", "LAB_S3": "vuln", "LAB_S4": "vuln", "LAB_S5": "vuln", "LAB_S6": "vuln", "LAB_S7": "vuln", "LAB_S8": "vuln", "LAB_S9": "vuln", "LAB_S10": "vuln", "LAB_S11": "vuln", "LAB_S12": "vuln", "LAB_S13": "vuln", "LAB_S14": "vuln", "LAB_S15": "vuln", "LAB_S16": "vuln", "LAB_S17": "vuln", "LAB_S18": "vuln", "LAB_S19": "vuln", "LAB_S20": "vuln", "LAB_S21": "vuln", "LAB_S22": "vuln" }
     }
   }
 }

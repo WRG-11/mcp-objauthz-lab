@@ -27,7 +27,7 @@ The same outlier in published software: [this advisory](https://github.com/OneUp
 describes one endpoint without the ownership check its siblings have. An earlier
 fix had covered the siblings and missed it.
 
-> The server exposes thirty-one tools in total; the ones that belong to the
+> The server exposes thirty-two tools in total; the ones that belong to the
 > later scenarios are vulnerable in their own default state. Run
 > [`challenges/s1.md`](../challenges/s1.md)'s Setup command, which pins them to
 > `fixed`, or this scenario has more than one answer.
@@ -565,9 +565,24 @@ See [`challenges/s21.md`](../challenges/s21.md).
 
 ---
 
+## Scenario S22 — The other door
+
+**Tool:** `note_markdown`, next to `GET /api/notes/<id>/markdown`  **Class:** CWE-424, a check on one of two ways to an operation  **Toggle:** `LAB_S22`
+
+What was forgotten here is not a sibling tool, as in S14, but an entrance. The REST route
+asks whose note it is and then calls the operation. The MCP tool calls the operation
+directly, so the route's check never runs. The fixed build checks inside the operation,
+where both entrances meet.
+
+**Challenge:** You are Bob, and the route refuses you Acme's note. Read it as Markdown.
+
+See [`challenges/s22.md`](../challenges/s22.md).
+
+---
+
 ## Proposed exercise: relationship reassignment after a checked create
 
-This is a design draft, not one of the twenty-one implemented toggles. A server
+This is a design draft, not one of the twenty-two implemented toggles. A server
 may validate a related project when creating a task, then accept a new
 `projectId` in an update without resolving that project under the same tenant.
 Checking the task being edited protects the target task; it does not prove

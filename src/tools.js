@@ -34,13 +34,15 @@
 //     src/tool-policy.js, which hides it from the list and still runs it
 //   archive_list  ← S20 planted bug: uses the server's archive key when the caller sends none
 //   note_list_pooled  ← S21 planted bug: keeps the first caller's client for everybody
+//   note_markdown  — S22's planted bug is in src/note-markdown.js: the REST route for the
+//     same operation checks the owner, this tool does not pass the route
 //
 // Resource inventory:
 //
 //   note://{token}/{orgId}/{noteId}  ← S8 planted bug: scope read from the URI
 //     the caller wrote, instead of the session (resources/read surface)
 //
-// Each scenario is gated by its own mode flag (modes.s1..s21 = "vuln" | "fixed").
+// Each scenario is gated by its own mode flag (modes.s1..s22 = "vuln" | "fixed").
 // Scenarios are independent: you can set any combination to "fixed" to isolate one.
 
 import { z } from "zod";
@@ -57,6 +59,7 @@ import {
 } from "./auth.js";
 import { issueToken, verifyToken, SERVICES } from "./identity.js";
 import { listArchive, SERVER_ARCHIVE_KEY } from "./archive.js";
+import { noteAsMarkdown } from "./note-markdown.js";
 
 // ── result helpers (MCP tool result shape) ─────────────────────────────────
 const ok = (obj) => ({
@@ -101,7 +104,7 @@ const unavailable = (kind = "note") => {
  * Register every tool on the server.
  * @param {import("@modelcontextprotocol/sdk/server/mcp.js").McpServer} server
  * @param {ReturnType<import("./store.js").createStore>} store
- * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed", s14: "vuln"|"fixed", s15: "vuln"|"fixed", s16: "vuln"|"fixed", s17: "vuln"|"fixed", s18: "vuln"|"fixed", s19: "vuln"|"fixed", s20: "vuln"|"fixed", s21: "vuln"|"fixed" }} modes
+ * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed", s14: "vuln"|"fixed", s15: "vuln"|"fixed", s16: "vuln"|"fixed", s17: "vuln"|"fixed", s18: "vuln"|"fixed", s19: "vuln"|"fixed", s20: "vuln"|"fixed", s21: "vuln"|"fixed", s22: "vuln"|"fixed" }} modes
  * @param {ReturnType<typeof resolveSession> | null} [sessionOwner] who opened the MCP session; HTTP only
  */
 export function registerTools(server, store, modes, sessionOwner = null) {
@@ -1015,6 +1018,22 @@ export function registerTools(server, store, modes, sessionOwner = null) {
           ? openClient(session) // ← THE FIX
           : store.getSharedClient(() => openClient(session));
       return ok(client.listNotes());
+    }),
+  );
+
+  // ── S22: note_markdown ─────────────────────────────────────────────────────
+  // The MCP entrance to an operation that also has a REST route. The planted bug is in
+  // src/note-markdown.js: the check stands on the route, and this call does not pass it.
+  server.registerTool(
+    "note_markdown",
+    {
+      description: "Return a note of your organization as Markdown.",
+      inputSchema: { token: z.string(), id: z.string() },
+    },
+    guard(async ({ token, id }) => {
+      const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
+      return ok(noteAsMarkdown(store, modes, session, id));
     }),
   );
 }

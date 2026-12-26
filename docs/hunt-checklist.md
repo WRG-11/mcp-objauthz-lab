@@ -81,6 +81,9 @@ but forgets to check *whether you may touch this object*":
 - [ ] A client that outlives the request (→ S21). List what is created once per process
   and what it was created with. Then call as two users, one after the other, in both
   orders.
+- [ ] A second entrance to a checked operation (→ S22). For each function that a tool
+  calls, find the HTTP routes that call it too. Compare what runs before it on each way:
+  middleware, scopes, input checks. Then send the refused request through the tool.
 - [ ] The siblings a fix did not touch (→ S1). When a changelog or commit says an
   authorization bug was fixed, read the neighbouring handlers that the commit left
   alone.

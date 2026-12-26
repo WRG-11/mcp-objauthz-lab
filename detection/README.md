@@ -9,7 +9,7 @@ code, not just this lab's.
 ## What's here
 
 [`semgrep/mcp-object-authz.yml`](semgrep/mcp-object-authz.yml) holds 22
-[Semgrep](https://semgrep.dev) rules covering shapes from the twenty-one lab
+[Semgrep](https://semgrep.dev) rules covering shapes from the twenty-two lab
 scenarios. Twelve of the twenty-two run against **Python as well as
 JavaScript/TypeScript**: three shared rules declare both, and nine `-py`
 siblings carry the shapes whose JavaScript spelling cannot parse as Python
@@ -86,7 +86,7 @@ PascalCase/camelCase casing, `:=` short declarations) doesn't parse as
 JavaScript or Python, and a rule with an unparseable pattern silently stops
 matching in *every* language it declares.
 
-Three of the twenty-one scenarios are covered (S1, S2, S7); the honest gap is S7
+Three of the twenty-two scenarios are covered (S1, S2, S7); the honest gap is S7
 itself — Go's most common unscoped-fetch shape is a raw SQL string
 (`db.QueryRow("SELECT ... WHERE id = $1", id)`), and a tenant key's absence
 inside a string literal isn't something Semgrep can reliably see. The rule
@@ -239,7 +239,7 @@ of the 13 there were then flagged (S2, S4, S6, S7, S8, S9, S10, S11, S13). S1, S
 and S12 are missed.** S14 and S15 were added on 2026-12-24, and a
 scan of the same source that day flags S15 as well. S16 followed on 2026-12-25 and is missed: its check sits behind the
 toggle too. S17, added the same day, is flagged. S18, also that day, is missed for the
-same reason as S16. That makes 11 of the first 18 scenarios. S19 to S21 were added on 2026-12-26 and
+same reason as S16. That makes 11 of the first 18 scenarios. S19 to S22 were added on 2026-12-26 and
 are not in this measurement. They have no rule of their own, and their solutions say why. S14 has
 no rule either; see below. S1 and S5 have their guard call behind the toggle; S3
 and S12 have their per-item scope filter in the fixed branch of a toggle
@@ -493,7 +493,7 @@ out or changed something that the fixed one did not:
   under the quota, as someone does who changes networks. The log cannot tell that from
   the start of an S11 attack: both are one caller under several quota keys.
 
-S19 to S21 are not in these numbers. In their vulnerable builds the line names another
+S19 to S22 are not in these numbers. In their vulnerable builds the line names another
 organization next to the caller's, which `test/call-log.test.js` checks, and that is what the
 first rule compares.
 

@@ -4,10 +4,10 @@
 happened, EXPECT is what the scenario says should happen. The test suite runs the PoC and
 fails when this page differs from what it prints.
 
-Expected `npm run poc` output (78/78 rows, all scenarios + the hardened build):
+Expected `npm run poc` output (84/84 rows, all scenarios + the hardened build):
 
 ```
-MCP object-level authorization lab — two-way gate (21 scenarios + hardened build)
+MCP object-level authorization lab — two-way gate (22 scenarios + hardened build)
 
   SC   BUILD  ACTION                                         OUTCOME   EXPECT    OK
   S1   vuln   note_get    cross-tenant (Bob→Acme)            DENIED    DENIED    ✓
@@ -86,8 +86,14 @@ MCP object-level authorization lab — two-way gate (21 scenarios + hardened bui
   S21  vuln   note_list_pooled Bob, after Alice              LEAKED    LEAKED    ✓
   S21  fixed  note_list_pooled Alice, who comes first        ALLOWED   ALLOWED   ✓
   S21  fixed  note_list_pooled Bob, after Alice              SCOPED    SCOPED    ✓
-  ALL  fixed  24 cross-tenant routes (Bob→Acme)              BLOCKED   BLOCKED   ✓
+  S22  vuln   GET /api/notes/<id>/markdown (Bob→Acme)        DENIED    DENIED    ✓
+  S22  vuln   note_markdown the same note (Bob→Acme)         LEAKED    LEAKED    ✓
+  S22  vuln   note_markdown Bob's own note                   ALLOWED   ALLOWED   ✓
+  S22  fixed  GET /api/notes/<id>/markdown (Bob→Acme)        DENIED    DENIED    ✓
+  S22  fixed  note_markdown the same note (Bob→Acme)         DENIED    DENIED    ✓
+  S22  fixed  note_markdown Bob's own note                   ALLOWED   ALLOWED   ✓
+  ALL  fixed  25 cross-tenant routes (Bob→Acme)              BLOCKED   BLOCKED   ✓
   ALL  fixed  legitimate access (Dana admin + Bob own note)  ALLOWED   ALLOWED   ✓
 
-  Two-way gate: PASS (78/78 rows OK)
+  Two-way gate: PASS (84/84 rows OK)
 ```

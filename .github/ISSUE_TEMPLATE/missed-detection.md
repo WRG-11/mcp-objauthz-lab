@@ -24,6 +24,6 @@ the smallest handler that carries the flaw and produces no finding
 <!-- Which object does an unauthorized caller reach, and how? -->
 
 **Is this a new shape or a known one?**
-<!-- If it looks like one of the twenty-one scenarios (see README), say which. If the
+<!-- If it looks like one of the twenty-two scenarios (see README), say which. If the
      shape is new, that is more interesting — describe what makes it different
      from a rule's existing pattern. -->

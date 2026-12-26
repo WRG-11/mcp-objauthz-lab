@@ -30,6 +30,7 @@ export function readModes(env) {
     s19: fixed(env.LAB_S19),
     s20: fixed(env.LAB_S20),
     s21: fixed(env.LAB_S21),
+    s22: fixed(env.LAB_S22),
   };
 }
 
