@@ -76,8 +76,8 @@ but forgets to check *whether you may touch this object*":
   read-only mode, a list of enabled tools, access rights. The same condition must stand
   on the way to `tools/call`. Call a hidden tool by name.
 - [ ] A credential with a fallback (→ S20). Where the server passes a caller's key on,
-  leave the key out, leave half of it out, and send an empty one. Each has to be an
-  error, never the server's own key.
+  send a request without the key, then one with an empty or incomplete key. Each has to
+  be an error, never the server's own key.
 - [ ] A client that outlives the request (→ S21). List what is created once per process
   and what it was created with. Then call as two users, one after the other, in both
   orders.

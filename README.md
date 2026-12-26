@@ -130,7 +130,7 @@ reference MCP SDKs ship in both.
 
 Measured against this lab's own source on 2026-12-25, the rules report a line in the
 handlers of 11 of the first 18 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13, S15, S17). S14 has no rule.
-S19 to S22 are newer, have no rule, and were not part of that scan.
+S19 to S22 have no rule and are newer than that scan.
 S1, S3, S5, S12, S16 and S18 have their fix written in the same handler behind a runtime toggle, which the
 rules deliberately read as present.
 An earlier count listed S1 as flagged; that finding was on `note_get`, a correctly
