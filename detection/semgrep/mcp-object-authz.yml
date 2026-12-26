@@ -868,6 +868,18 @@ rules:
   - javascript
   - typescript
   severity: WARNING
+  # A test creates its own tenants, so the key in it is no caller's choice.
+  paths:
+    exclude:
+    - '*.test.*'
+    - '*.spec.*'
+    - 'test_*.py'
+    - '*_test.py'
+    - 'conftest.py'
+    - '**/__tests__/**'
+    - '**/tests/**'
+    - '**/test/**'
+    - '**/spec/**'
   message: "A create/save call takes its parent or tenant key from a caller-supplied argument rather than the authenticated session. A caller can then plant an object inside a tenant they do not belong\
     \ to (foreign-parent injection) even when every read path is correctly scoped. Bind the parent to the session's own scope, or verify membership of the supplied value before writing. CWE-639 \
     \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent\n"
@@ -1252,6 +1264,18 @@ rules:
   languages:
   - python
   severity: WARNING
+  # A test creates its own tenants, so the key in it is no caller's choice.
+  paths:
+    exclude:
+    - '*.test.*'
+    - '*.spec.*'
+    - 'test_*.py'
+    - '*_test.py'
+    - 'conftest.py'
+    - '**/__tests__/**'
+    - '**/tests/**'
+    - '**/test/**'
+    - '**/spec/**'
   message: "A create/save call takes its parent or tenant key from a caller-supplied argument rather than the authenticated session. A caller can then plant an object inside a tenant they do not belong\
     \ to (foreign-parent injection) even when every read path is correctly scoped. Bind the parent to the session's own scope, or verify membership of the supplied value before writing. CWE-639 \
     \u2014 see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s6--foreign-parent\n"

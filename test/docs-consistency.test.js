@@ -598,6 +598,24 @@ function anchors(file) {
   return out;
 }
 
+// Each line but two has a fixture in detection/semgrep/fixtures/test-paths/. Semgrep leaves
+// out test/ and tests/ by itself unless a project brings its own .semgrepignore, so a
+// fixture there would never be read and would prove nothing.
+test("both S6 write-parent rules leave out the same test paths, and the docs name them", () => {
+  const text = read("detection/semgrep/mcp-object-authz.yml").replace(/\r\n/g, "\n");
+  const excluded = (id) => {
+    const rule = text.split(/^- id: /m).find((r) => r.startsWith(`${id}\n`));
+    const list = rule?.match(/^  paths:\n    exclude:\n((?:    - .*\n)+)/m)?.[1] ?? "";
+    return [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  };
+  const js = excluded("mcp-write-parent-from-client-argument");
+  assert.deepEqual(js, ["*.test.*", "*.spec.*", "test_*.py", "*_test.py", "conftest.py",
+    "**/__tests__/**", "**/tests/**", "**/test/**", "**/spec/**"]);
+  assert.deepEqual(excluded("mcp-write-parent-from-client-argument-py"), js);
+  const page = read("detection/README.md");
+  for (const path of js) assert.ok(page.includes(`\`${path.replace(/^\*\*\/|\*\*$/g, "")}\``), path);
+});
+
 test("every relative link in the docs resolves, anchor included", () => {
   const broken = [];
   let checked = 0;

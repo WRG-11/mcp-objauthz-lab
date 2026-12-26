@@ -399,6 +399,23 @@ that runs before the read and takes `args.id`, such as `assertNoteAccess(session
 or `authorize(session, args.id)`, is not counted, while the same call with `args.noteId`
 or a local `id` is.
 
+### The S6 write rules leave out test files
+
+`mcp-write-parent-from-client-argument` and its Python sibling do not read `*.test.*`,
+`*.spec.*`, `test_*.py`, `*_test.py`, `conftest.py`, `__tests__/`, `tests/`, `test/` and
+`spec/`. A test creates its own tenants, so the key in it is nobody's input.
+
+On 54 public repositories the two rules had 415 findings, and 340 were in such files.
+Semgrep skips `tests/` and `test/` by default when it walks a directory, which covers 104
+of them. The other 236 were left to read. The GitHub Action leaves out test files for every rule
+and had already dropped 332 of the 340.
+
+54 of the 415 were read by hand: 42 from ordinary source files and 12 from test files. 8 were
+real, all in source files. None of the 42 is lost.
+
+Server code that lives in one of these directories is not read by these two rules. The
+path counts from the directory that is scanned, so a project inside a `test/` directory is read.
+
 ### False alarms of the S1, S3 and S4 rules on public code
 
 Measured on 2026-12-24 with semgrep 1.190.0 over 54 public repositories: 10,118

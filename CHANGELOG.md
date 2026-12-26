@@ -189,6 +189,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `mcp-write-parent-from-client-argument` and its Python sibling leave out test files.
+  On 54 public repositories 340 of their 415 findings were in one. `detection/README.md`
+  lists the paths, and what this misses.
 - The lab needs Node.js 22 or newer: Node.js 20 left support on 2026-04-30. CI
   runs the tests and the PoC on 22 and on 26.
 - The README is shorter: 748 lines down to 315. The scenario walkthroughs, the
