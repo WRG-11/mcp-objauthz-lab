@@ -62,19 +62,19 @@ rule would find. Look for the shape by hand.
 
 ## Tried and not shipped: a missing credential filled in by the server's own
 
-A rule for S20 was drafted on 2026-12-26 for JavaScript, TypeScript and Python. It reports
-a credential read from a request header that reaches `||`, `??`, `or` or a ternary with a
-credential of the process on the other side, unless a missing one is refused first. It
+A pair of rules for S20 was drafted on 2026-12-26, one for JavaScript and TypeScript and one
+for Python. They report a credential read from a request header when the same expression
+falls back to a credential of the process, unless a missing one is refused first. They
 found the 7 faulty lines written to test it and none of the 7 correct functions next to them.
 
-On 10,118 files of 54 public repositories that contain an MCP server it reported nothing.
+On 10,118 files of 54 public repositories that contain an MCP server they reported nothing.
 16 of the files did not parse in full. A text search over the same files gives the
 reason: 117 name a credential header and 58 fall back to a credential of the process, but
-only 6 do both, and none of the 6 falls back from a header it received. The rule sees one
+only 6 do both, and none of the 6 falls back from a header it received. The rules see one
 function at a time. Two of the three advisories that S20 links name the files, and in both
 the header is read in one file and the fallback sits in another.
 
-So the rule is quiet, and nothing shows that it would find a real bug. A clean result from
+So the draft is quiet, and nothing shows that it would find a real bug. A clean result from
 it would say more than it knows, so it is not part of the rule-set. The solution of S20
 says what to search for by hand.
 
