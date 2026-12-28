@@ -90,7 +90,7 @@ Requirements: Node.js 22 or later.
 
 ```bash
 npm install
-npm test    # 241 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
+npm test    # 242 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
 npm run poc # 84-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```
@@ -190,6 +190,7 @@ What each toggle changes, and how to isolate one scenario, is in
 - [`docs/hunt-checklist.md`](docs/hunt-checklist.md): what to read when auditing a real multi-tenant MCP server.
 - [`docs/architecture.md`](docs/architecture.md): the file map and the identity model.
 - [`docs/configuration.md`](docs/configuration.md): the environment variables.
+- [`docs/detection-map.md`](docs/detection-map.md): each vulnerability with its exercise, its code rule, its log rule and a published case.
 - [`docs/detection-notes.md`](docs/detection-notes.md): what the rules were measured to catch and miss.
 - [`skills/mcp-audit/`](skills/mcp-audit/README.md): the agent skill that audits a whole MCP server.
 

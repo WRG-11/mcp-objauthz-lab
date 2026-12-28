@@ -188,6 +188,22 @@ test("detection README lists every rule id in the ruleset", () => {
 // an `org_id` override was reported twice under one id, and the rule table
 // listed 43 ids under a sentence that said 45. An id is how a reader
 // suppresses or filters a finding; it has to name exactly one rule.
+test("the detection map has every scenario and log rule, and names only rules that exist", () => {
+  const page = read("docs/detection-map.md");
+  const [, table] = page.split("## Vulnerabilities with an exercise");
+  const linked = [...table.split("\n## ")[0].matchAll(/\[S(\d+)\]\(\.\.\/challenges\/s(\d+)\.md\)/g)];
+  assert.deepEqual(linked.map((m) => Number(m[1])).sort((a, b) => a - b), scenarios);
+  for (const [text, label, target] of linked) assert.equal(label, target, text);
+  for (const file of readdirSync(join(root, "detection/sigma"))) {
+    assert.ok(page.includes(`(../detection/sigma/${file})`), `${file} is not on the map`);
+  }
+  const rules = [...page.matchAll(/\[`(mcp-[\w-]+)`\]\(\.\.\/(detection\/semgrep\/[\w-]+\.yml)\)/g)];
+  assert.ok(rules.length > 10, `only ${rules.length} rule links seen`);
+  for (const [, id, file] of rules) {
+    assert.match(read(file), new RegExp(`^\\s*- id: ${id}\\s*$`, "m"), `${id} is not in ${file}`);
+  }
+});
+
 test("no rule id is declared twice", () => {
   const ids = readdirSync(join(root, "detection/semgrep"))
     .filter((f) => f.endsWith(".yml"))

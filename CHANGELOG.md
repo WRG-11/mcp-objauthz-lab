@@ -97,6 +97,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `docs/detection-map.md`: one row per vulnerability with its exercise, its Semgrep rule, its
+  Sigma rule and a published case, and what a run of all 22 scenarios found and missed.
 - The GitHub Action says when a scan is incomplete. A rule that runs over semgrep's time
   limit reports nothing for that file, and the action showed a file with a real S6 bug
   as clean. It now warns, lists files and rules in the job summary, and has two inputs:
