@@ -27,8 +27,8 @@ jobs:
     name: two-way gate (vuln exploits, fix blocks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"  # oldest supported release; package.json engines says the same
       - name: install dependencies (lockfile, integrity-checked)
@@ -52,7 +52,7 @@ jobs:
         run: npm run poc
       # The newest release runs in this same job on purpose: a matrix would rename
       # the check, and branch protection requires it by its exact name.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
       - name: unit tests on the newest release
@@ -71,7 +71,7 @@ jobs:
     name: detection-rule fixtures
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -286,7 +286,7 @@ jobs:
     # findings (the detector is broken, not the tree clean), and SARIF with
     # findings (working). Green now means "proven end-to-end".
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: run the action against this repo's own src/
         id: scan
         # Expected: the action exits 1 on findings, and findings are the point.
