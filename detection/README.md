@@ -13,11 +13,11 @@ code, not just this lab's.
 scenarios. Twelve of the twenty-two run against **Python as well as
 JavaScript/TypeScript**: three shared rules declare both, and nine `-py`
 siblings carry the shapes whose JavaScript spelling cannot parse as Python
-(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, one rule covers a stored secret in a tool result, two cover an HTTP endpoint without authentication, two cover a token whose audience is not checked, and one covers a session continued without an owner check, for 57 rules across the `detection/semgrep/` directory. The table lists all of them:
+(`=>` arrows, object literals, `registerTool`/`registerResource` callbacks). Two further files add the Go and Rust language packs (three rules each). Six additional files add Kotlin, Java, Ruby, PHP, C#, and Swift packs (three rules each). Five additional input-to-sink rules cover file paths and outbound URLs, plus dynamic execution, one rule covers a stored secret in a tool result, two cover an HTTP endpoint without authentication, two cover a token whose audience is not checked, one covers a session continued without an owner check, and one covers a Python dict that every caller shares, for 58 rules across the `detection/semgrep/` directory. The table lists all of them:
 
 | Rule id | Scenario(s) | Pattern |
 |---|---|---|
-| `mcp-missing-object-authz-check` | S1 | object resolved by id, mutated/returned with no `require*Access`/`check*Access`/`assert*Owner` call in between. Reads awaited calls and the SDK's `{ content: [...] }` answer as well; those count only after the handler resolved a caller identity. Silent when the query carries the session's own tenant key, when the id is the caller's own, and after a permission call that is given an object's id. WARNING: the pattern does not show that the id is the caller's or that no check exists elsewhere |
+| `mcp-missing-object-authz-check` | S1 | object resolved by id, mutated/returned with no `require*Access`/`check*Access`/`assert*Owner` call in between. Reads awaited calls, the SDK's `{ content: [...] }` answer and one returned field (`return note.body`) as well; those count only after the handler resolved a caller identity. Silent when the query carries the session's own tenant key, when the id is the caller's own, and after a permission call that is given an object's id. WARNING: the pattern does not show that the id is the caller's or that no check exists elsewhere |
 | `mcp-client-supplied-scope-overrides-session` | S2 | `org_id`/`tenant_id`/`project_id`/`user_id`/`owner_id` argument used as a fallback/override for the session's own scope: `a ? a : b`, `||`, `??`, Python's `or` and `args.get(name, session.x)`, a destructuring default. An argument still inside its object (`args.org_id`) counts only over a value of the caller's session |
 | `mcp-wildcard-sentinel-scope-bypass` | S4 | a `"*"`/`"all"` sentinel value bypasses scope filtering with no role check before the `if` or inside the branch ahead of the wide read. A ternary counts only when its wide branch holds a wide read (`listAll...`, `getAll...`) or drops the tenant key from a filter (`{}` against `{ orgId }`); **hardened: requires authz bypass context, not textual comparison** |
 | `mcp-batch-resolve-missing-per-item-scope-filter` | S3 | a batch of client-supplied ids (a parameter of the function or a field of one) is resolved with no `.filter(...)` back to the caller's own scope; a filter that only drops missing rows, or compares with `args.orgId`, does not count |
@@ -69,6 +69,7 @@ siblings carry the shapes whose JavaScript spelling cannot parse as Python
 | `mcp-token-audience-not-checked` | S17 (JS/TS) | `jwtVerify` with a provider's key set (`createRemoteJWKSet`, `createLocalJWKSet`) and no `audience`, and the `aud` claim is not compared afterwards. Silent for a token signed with the server's own secret |
 | `mcp-token-audience-not-checked-py` | S17 (Python) | PyJWT with `"verify_aud": False` on a key from a provider's key set, or FastMCP's `JWTVerifier(jwks_uri=...)` without `audience=` |
 | `mcp-session-continued-without-owner-check` | S18 (JS/TS) | a session is looked up by the `Mcp-Session-Id` header and given the request, in a handler that knows its caller, with no refusal that compares the two. Silent on a server that authenticates nobody |
+| `mcp-in-memory-store-without-caller-check-py` | S1, S4 (Python) | a tool reads, changes or deletes a record of a module-level dict by an id the client sends, or returns the whole dict when an argument is `all`, and nothing compares it with the caller. Silent on a stdio server that knows no caller. **WARNING**, LOW confidence: see below |
 | `mcp-client-path-file-read-js` | CWE-22 (JS/TS) | a path argument of an MCP tool is read, directly or through a local, without a refusing comparison with a root directory. `path.basename`, `path.relative` and a helper named for the check count as confinement. Outside a tool only `path.resolve(filePath)` followed by an awaited read counts. WARNING, review the path's origin: a local tool may be meant to read any file of its user |
 | `mcp-client-id-path-write-py` | CWE-22 (Python) | a caller-named identifier reaches a filesystem write path; WARNING |
 | `mcp-dynamic-code-exec-py` | CWE-94 (Python) | a source-code variable reaches `exec` or `eval`; WARNING |
@@ -378,6 +379,52 @@ Known limits: the lookup and the hand-over must be in one handler, `!=` is not r
 a comparison, and a refusal in a helper counts only if the session or its owner is
 passed to it.
 
+### Records in a dict of the module (`mcp-in-memory-store-without-caller-check-py`)
+
+A small Python server often keeps its sessions, tasks or conversations in a dict that
+starts empty and fills while it runs. The S1 rule asks for a `get...`/`find...` call on a
+store, so `TASKS[task_id]` went past it.
+
+The rule asks who can reach the server before it reports. It needs one sign of more than
+one user in the same file: a way to tell the caller (an import such as `current_user`, or
+a function of that name), a token check on the server object, or HTTP as the transport.
+That sign does not have to be used in the tool that is reported.
+
+Known limits:
+
+- JavaScript is not covered. `tasks.get(taskId)` on a `Map` is read by the S1 rule when
+  the handler resolves its caller.
+- The sign has to be in the file with the tool. A server whose login lives elsewhere and
+  is not imported there is not reported.
+- Only an argument named `id` or `..._id` counts as the key. A dict whose name ends in
+  `cache`, `memo`, `registry` or `index` is left out.
+- A check anywhere in the tool silences it, also one that runs after the write.
+- `ORDERS[order_id] = record` is not reported, because a new record and an overwrite of
+  someone else's look the same.
+- A variable called `user` counts as the caller, also when the tool looked it up by an
+  argument.
+
+### Two names for one scope, and a check under another name
+
+The S1 rule and the Python S3 rule read a comparison as a check when both sides have the
+same key (`note.org_id != session.org_id`). They also accept two short groups as one name
+each:
+
+| Group | On the record | On the caller |
+|---|---|---|
+| tenant | `org_id`, `organization_id`, `tenant_id`, `workspace_id` | the same four |
+| person | `owner_id`, `user_id`, `author_id`, `creator_id`, `created_by`, `owner` | `owner_id`, `user_id`, `client_id`, `sub`, `id` |
+
+A server that uses one of the groups for two different things is read wrongly: with
+workspaces inside an organization, `doc.workspace_id != session.org_id` passes for a
+check. Project, team and account are left out for that reason. The JavaScript S3 rule
+still wants the same key on both sides.
+
+`from guards import require_ownership as keep_out` is followed to the imported name, so
+`keep_out(...)` counts as the guard after the read. A local alias (`keep_out =
+require_ownership`), and a guard under an alias before the read, are not followed. A
+call is never accepted because its own name ends in `scope`.
+
 ### Checks that are there and do not work
 
 A handler can contain a check that protects nothing. What the S1 rule
@@ -386,8 +433,8 @@ A handler can contain a check that protects nothing. What the S1 rule
 
 | Shape | Reported? | Why |
 |---|---|---|
-| The result is thrown away: `check_access(session, doc)` alone on a line | No, when the name is one the rule accepts as a guard | The same line is correct if the function raises. That is decided in the function body, which the free engine does not see when it sits in another file. |
-| The denial only logs: `if doc.org_id != session.org_id: logger.warning(...)` | Yes | The branch has to leave the path or call a helper named for refusing. |
+| The result is thrown away: `check_access(session, doc)` alone on a line | No, when the name is one the rule accepts as a guard. Yes for a name that asks a question, such as `can_access(...)` or `is_member(...)` | The same line is correct if the function raises. That is decided in the function body, which the free engine does not see when it sits in another file. |
+| The denial only logs: `if doc.org_id != session.org_id: logger.warning(...)` | Yes | The branch has to leave the path or call a helper named for refusing or for the admin role. |
 | The check runs on one path only: `if not fast: require_org_access(...)` | No | It looks the same as a legitimate setting (`if (config.strictAuthz) ...`); see the decision on toggles above. |
 | The other side of the comparison comes from the caller: `doc.org_id != args.org_id` | Yes, for `args`, `arguments`, `params`, `query`, `body`, `input` and `payload`, also under `req.` or `request.` | A renamed argument object, or a caller value handed to a guard (`require_org_access(org_id, doc)`), is not reported: the text does not show where the value came from. |
 

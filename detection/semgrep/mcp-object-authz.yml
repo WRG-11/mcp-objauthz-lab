@@ -120,6 +120,21 @@ rules:
             $OBJ = await $STORE.$GETMETHOD($ID);
             ...
             return $OBJ;
+        # One field of the object (`return note.body`). Its id is what the
+        # caller sent, and a state or a count is not its content.
+        - patterns:
+          - pattern-either:
+            - pattern: |
+                $OBJ = $STORE.$GETMETHOD($ID);
+                ...
+                return $OBJ.$ATTR;
+            - pattern: |
+                $OBJ = await $STORE.$GETMETHOD($ID);
+                ...
+                return $OBJ.$ATTR;
+          - metavariable-regex:
+              metavariable: $ATTR
+              regex: (?i)^(?!(id|ok|error|length|\w*(count|total|size|status|state|version))$)
         - patterns:
           - pattern-either:
             - pattern: |
@@ -180,128 +195,254 @@ rules:
           regex: (?i)^["']?(sub|id|(user|account|owner|org|organization|tenant|workspace)_?id)["']?$
   # A named guard call after the read. The names are spelled out: with a
   # metavariable every call in the file is a candidate, and the rule times out.
+  # The read is spelled out for the same reason: `$OBJ = $READ` starts at every
+  # assignment, so a file of constants is slow.
   - pattern-not:
       patterns:
       - pattern-either:
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             requireOrgAccess(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await requireOrgAccess(...);
+            requireOrgAccess(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             require_org_access(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await require_org_access(...);
+            require_org_access(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             requireOwnership(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await requireOwnership(...);
+            requireOwnership(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             require_ownership(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await require_ownership(...);
+            require_ownership(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             requireAccess(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await requireAccess(...);
+            requireAccess(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             require_access(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await require_access(...);
+            require_access(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             checkAccess(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await checkAccess(...);
+            checkAccess(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             check_access(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await check_access(...);
+            check_access(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             checkOwnership(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await checkOwnership(...);
+            checkOwnership(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             check_ownership(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await check_ownership(...);
+            check_ownership(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             assertOwner(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await assertOwner(...);
+            assertOwner(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             assert_owner(...);
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            await assert_owner(...);
+            assert_owner(...);
+            ...
+        # The same names reached through a module. Semgrep reads an imported
+        # name as `module.name`, so this is also the check under an alias
+        # (`from guards import require_ownership as keep_out`). It reads an awaited
+        # call too.
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.requireOrgAccess(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.requireOrgAccess(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.require_org_access(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.require_org_access(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.requireOwnership(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.requireOwnership(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.require_ownership(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.require_ownership(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.requireAccess(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.requireAccess(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.require_access(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.require_access(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.checkAccess(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.checkAccess(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.check_access(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.check_access(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.checkOwnership(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.checkOwnership(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.check_ownership(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.check_ownership(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.assertOwner(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.assertOwner(...);
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.assert_owner(...);
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            $MODULE.assert_owner(...);
             ...
   # A named guard call above the read, the admin-role checks included.
   - pattern-not-inside:
@@ -394,66 +535,116 @@ rules:
       patterns:
       - pattern-either:
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
-            if (<... $OBJ.$K !== $CALLER.$K ...>) $THEN;
-            ...
-        - pattern: |
-            $OBJ = $READ;
-            ...
-            if (<... $OBJ.$K != $CALLER.$K ...>) $THEN;
+            if (<... $OBJ.$OWN !== $CALLER.$OF ...>) $THEN;
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
-            if (<... $CALLER.$K !== $OBJ.$K ...>) $THEN;
+            if (<... $OBJ.$OWN !== $CALLER.$OF ...>) $THEN;
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
-            if (<... $CALLER.$K != $OBJ.$K ...>) $THEN;
+            if (<... $OBJ.$OWN != $CALLER.$OF ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $OBJ.$OWN != $CALLER.$OF ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $CALLER.$OF !== $OBJ.$OWN ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $CALLER.$OF !== $OBJ.$OWN ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $CALLER.$OF != $OBJ.$OWN ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            if (<... $CALLER.$OF != $OBJ.$OWN ...>) $THEN;
             ...
       - metavariable-regex:
           metavariable: $THEN
-          regex: (?s).*(\b(throw|raise|return|continue)\b|\b(deny|forbid|abort|unavailable)\w*\s*\()
+          regex: (?s).*(\b(throw|raise|return|continue)\b|\b(deny|forbid|abort|unavailable)\w*\s*\(|\b(require|check|assert)(AdminRole|_admin_role)\s*\()
       # Comparing with the caller's own `args.orgId` refuses nobody.
       - metavariable-regex:
           metavariable: $CALLER
           regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
+      # Both sides use one key, or two names of one scope (`note.org_id !=
+      # session.tenant_id`). There is a short group for the tenant and one for
+      # the person, and no mixing: a person's id never equals a tenant's. A
+      # project, team or account is left out, because a caller can hold several
+      # of them inside one tenant.
+      - metavariable-comparison:
+          comparison: >-
+            str($OWN) == str($OF) or
+            (re.match("(?i)^(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|member|token|auth\w*|current_?user|user)(\W{1,2}(?!(params|query|body|args|arguments|input)\b)\w+)*$", str($CALLER)) and
+            ((re.match("(?i)^(org|organization|tenant|workspace)_?id$", str($OWN)) and re.match("(?i)^(org|organization|tenant|workspace)_?id$", str($OF))) or
+            (re.match("(?i)^((owner|user|author|creator)_?id|created_?by|owner)$", str($OWN)) and
+            re.match("(?i)^((owner|user|client)_?id|sub|id)$", str($OF)))))
   - pattern-not:
       patterns:
       - pattern-either:
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             if (<... !$MAY(..., $OBJ, ...) ...>) $THEN;
             ...
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            if (<... !$MAY(..., $OBJ, ...) ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (<... !(await $MAY(..., $OBJ, ...)) ...>) $THEN;
+            ...
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
             if (<... !(await $MAY(..., $OBJ, ...)) ...>) $THEN;
             ...
       - metavariable-regex:
           metavariable: $THEN
-          regex: (?s).*(\b(throw|raise|return|continue)\b|\b(deny|forbid|abort|unavailable)\w*\s*\()
+          regex: (?s).*(\b(throw|raise|return|continue)\b|\b(deny|forbid|abort|unavailable)\w*\s*\(|\b(require|check|assert)(AdminRole|_admin_role)\s*\()
       - metavariable-regex:
           metavariable: $MAY
-          regex: (?i)^(.*\.)?(can_?(access|read|view|see|edit|write|update|delete|manage)\w*|has_?\w*(access|permission)\w*|is_?(owner|owned|member|allowed|authorized|permitted)\w*|owns\w*|belongs_?to\w*)$
+          regex: (?i)^(.*\.)?(can_?(access|read|view|see|edit|write|update|delete|manage)\w*|has_?\w*(access|permission)\w*|is_?\w*(owner|owned|member|allowed|authorized|permitted)\w*|owns\w*|belongs_?to\w*)$
   # The same helper with the use inside the branch it allows.
   - pattern-not:
       patterns:
       - pattern-either:
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = $STORE.$GETMETHOD($ID);
             ...
             if ($MAY(..., $OBJ, ...)) { ... return $OUT; }
         - pattern: |
-            $OBJ = $READ;
+            $OBJ = await $STORE.$GETMETHOD($ID);
+            ...
+            if ($MAY(..., $OBJ, ...)) { ... return $OUT; }
+        - pattern: |
+            $OBJ = $STORE.$GETMETHOD($ID);
+            ...
+            if (await $MAY(..., $OBJ, ...)) { ... return $OUT; }
+        - pattern: |
+            $OBJ = await $STORE.$GETMETHOD($ID);
             ...
             if (await $MAY(..., $OBJ, ...)) { ... return $OUT; }
       - metavariable-regex:
           metavariable: $MAY
-          regex: (?i)^(.*\.)?(can_?(access|read|view|see|edit|write|update|delete|manage)\w*|has_?\w*(access|permission)\w*|is_?(owner|owned|member|allowed|authorized|permitted)\w*|owns\w*|belongs_?to\w*)$
+          regex: (?i)^(.*\.)?(can_?(access|read|view|see|edit|write|update|delete|manage)\w*|has_?\w*(access|permission)\w*|is_?\w*(owner|owned|member|allowed|authorized|permitted)\w*|owns\w*|belongs_?to\w*)$
   metadata:
     cwe:
     - CWE-639
@@ -1089,18 +1280,6 @@ rules:
         - pattern: |
             $RESOLVED = [$X for $Y in $Z]
             ...
-            [$OUT for $N in $RESOLVED if <... $N.$K == $S.$K ...>]
-        - pattern: |
-            [$OUT for $N in [$X for $Y in $Z] if <... $N.$K == $S.$K ...>]
-        - pattern: |
-            $RESOLVED = [$X for $Y in $Z]
-            ...
-            [$OUT for $N in $RESOLVED if <... $S.$K == $N.$K ...>]
-        - pattern: |
-            [$OUT for $N in [$X for $Y in $Z] if <... $S.$K == $N.$K ...>]
-        - pattern: |
-            $RESOLVED = [$X for $Y in $Z]
-            ...
             [$OUT for $N in $RESOLVED if <... $N[$Q] == $S[$Q] ...>]
         - pattern: |
             [$OUT for $N in [$X for $Y in $Z] if <... $N[$Q] == $S[$Q] ...>]
@@ -1122,6 +1301,47 @@ rules:
       - metavariable-regex:
           metavariable: $S
           regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
+  # The same filter with attributes on both sides: one key, or two names of one
+  # scope. The groups are those of mcp-missing-object-authz-check. A generator
+  # in its own parentheses (`titles((r for r in found if ...))`) is another node
+  # than a list or a bare generator, so each comparison is written for both.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $N.$OWN == $CALLER.$OF ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $N.$OWN == $CALLER.$OF ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            ($OUT for $N in $RESOLVED if <... $N.$OWN == $CALLER.$OF ...>)
+        - pattern: |
+            ($OUT for $N in [$X for $Y in $Z] if <... $N.$OWN == $CALLER.$OF ...>)
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            [$OUT for $N in $RESOLVED if <... $CALLER.$OF == $N.$OWN ...>]
+        - pattern: |
+            [$OUT for $N in [$X for $Y in $Z] if <... $CALLER.$OF == $N.$OWN ...>]
+        - pattern: |
+            $RESOLVED = [$X for $Y in $Z]
+            ...
+            ($OUT for $N in $RESOLVED if <... $CALLER.$OF == $N.$OWN ...>)
+        - pattern: |
+            ($OUT for $N in [$X for $Y in $Z] if <... $CALLER.$OF == $N.$OWN ...>)
+      - metavariable-regex:
+          metavariable: $CALLER
+          regex: ^(?!((req|request)\.)?(args|arguments|params|query|body|input|payload)$)
+      - metavariable-comparison:
+          comparison: >-
+            str($OWN) == str($OF) or
+            (re.match("(?i)^(session|sess|ctx|context|principal|identity|claims|caller|actor|viewer|member|token|auth\w*|current_?user|user)(\W{1,2}(?!(params|query|body|args|arguments|input)\b)\w+)*$", str($CALLER)) and
+            ((re.match("(?i)^(org|organization|tenant|workspace)_?id$", str($OWN)) and re.match("(?i)^(org|organization|tenant|workspace)_?id$", str($OF))) or
+            (re.match("(?i)^((owner|user|author|creator)_?id|created_?by|owner)$", str($OWN)) and
+            re.match("(?i)^((owner|user|client)_?id|sub|id)$", str($OF)))))
   # The same filter with the session's key read into a local first.
   - pattern-not-inside:
       patterns:

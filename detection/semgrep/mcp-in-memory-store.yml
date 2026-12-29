@@ -1,0 +1,433 @@
+rules:
+- id: mcp-in-memory-store-without-caller-check-py
+  languages:
+  - python
+  severity: WARNING
+  message: "A tool reads or changes a record in a module-level dict by an id the client sends, or returns the whole dict when an argument says `all`, and nothing compares the record with the authenticated caller. In a server with more than one user, whoever learns or guesses an id gets the record. Compare its owner with the caller and refuse. CWE-639 -- see https://github.com/WRG-11/mcp-objauthz-lab#scenario-s1--missing-org-scope-check-the-original"
+  patterns:
+  # A dict of the module that starts empty: its records arrive while the server
+  # runs. A table written into the source is the same for everybody.
+  # The tool is part of the pattern, so a dict local to a function is not meant.
+  # This form also reads an annotated dict and `@app.tool` without parentheses.
+  - pattern-inside: |
+      $STORE = $EMPTY
+      ...
+      @$APP.tool(...)
+      def $TOOL(..., $ARG, ...):
+        ...
+  - metavariable-regex:
+      metavariable: $EMPTY
+      regex: ^(\{\s*\}|dict\(\)|(\w+\.)?(defaultdict|OrderedDict|WeakValueDictionary)\(.*\))$
+  - metavariable-regex:
+      metavariable: $STORE
+      regex: (?i)^(?!.*(cache|memo|registry|index)$)
+  - pattern-either:
+    # One record, by the id the client sent.
+    - patterns:
+      - pattern-either:
+        - pattern: $HELD[$ARG]
+        - pattern: $HELD.get($ARG, ...)
+        - pattern: $HELD.pop($ARG, ...)
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: ^(\w+_)?id$
+    # Every record, because an argument says so.
+    - patterns:
+      - pattern-either:
+        - pattern: return <... $HELD.values() ...>
+        - pattern: return <... $HELD.items() ...>
+        # The list pattern also reads a bare generator (`join(o for o in ...)`), but
+        # one in its own parentheses is another node.
+        - pattern: return <... [$EACH for $K in $HELD] ...>
+        - pattern: return <... ($EACH for $K in $HELD) ...>
+        - pattern: return <... [$EACH for $K in sorted($HELD, ...)] ...>
+        - pattern: return <... ($EACH for $K in sorted($HELD, ...)) ...>
+        - pattern: return <... [$EACH for $K in list($HELD)] ...>
+        - pattern: return <... ($EACH for $K in list($HELD)) ...>
+      - pattern-inside: |
+          if $ARG == $ALL:
+            ...
+      - metavariable-regex:
+          metavariable: $ALL
+          regex: ^["'](all|\*)["']$
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?i).*(scope|org|tenant|project|team|workspace|account|user|owner|group|realm|namespace).*
+      # The records are narrowed to the caller's own.
+      - pattern-not:
+          patterns:
+          - pattern-either:
+            - pattern: return <... [$EACH for $K in $ROWS if <... $L == $R ...>] ...>
+            - pattern: return <... ($EACH for $K in $ROWS if <... $L == $R ...>) ...>
+          - metavariable-regex:
+              metavariable: $L
+              regex: '(?is)^(.*\[)?(await\s+)?(\w+\.)*((caller|principal|identity|claims|(access_?)?token|actor|viewer|member|(current_?)?user|auth\w*)|((get|resolve|require|load|fetch)?_?((current|active|authenticated|auth)_?(user|member|account|principal|caller|actor|session|tenant|info|context)\w*|access_?token|caller|principal|actor|identity)|(resolve|require)_?session)\(.*\))(\.((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)|\[["'']((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)["'']\]|\.get\(["'']((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)["'']\))\]?$'
+      - pattern-not:
+          patterns:
+          - pattern-either:
+            - pattern: return <... [$EACH for $K in $ROWS if <... $L == $R ...>] ...>
+            - pattern: return <... ($EACH for $K in $ROWS if <... $L == $R ...>) ...>
+          - metavariable-regex:
+              metavariable: $R
+              regex: '(?is)^(.*\[)?(await\s+)?(\w+\.)*((caller|principal|identity|claims|(access_?)?token|actor|viewer|member|(current_?)?user|auth\w*)|((get|resolve|require|load|fetch)?_?((current|active|authenticated|auth)_?(user|member|account|principal|caller|actor|session|tenant|info|context)\w*|access_?token|caller|principal|actor|identity)|(resolve|require)_?session)\(.*\))(\.((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)|\[["'']((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)["'']\]|\.get\(["'']((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)["'']\))\]?$'
+  # Compared as text: in a function that writes to the dict, semgrep takes
+  # its name for a local one and the two do not unify.
+  - metavariable-comparison:
+      comparison: str($HELD) == str($STORE)
+  # A record that is being put in. An overwrite of someone else's looks the same
+  # and is not reported.
+  - pattern-not-inside: $HELD[$ARG] = $NEW
+  # More than one user can reach the server: it imports or defines a way to tell
+  # its caller, checks a token, or listens on HTTP. A stdio server without any of
+  # that has one user, and every record is theirs.
+  - pattern-either:
+    - patterns:
+      - pattern-either:
+        - pattern-inside: |
+            from $LOGIN import $WHO
+            ...
+        - pattern-inside: |
+            def $WHO(...):
+              ...
+            ...
+      - metavariable-regex:
+          metavariable: $WHO
+          regex: (?i)^((get|resolve|require|load|fetch)?_?((current|active|authenticated|auth)_?(user|member|account|principal|caller|actor|session|tenant|info|context)\w*|access_?token|caller|principal|actor|identity)|(resolve|require)_?session)$
+    - patterns:
+      - pattern-inside: |
+          $APP = $SERVER(..., $AUTH=$VERIFIER, ...)
+          ...
+      - metavariable-regex:
+          metavariable: $AUTH
+          regex: ^(auth|token_verifier|auth_server_provider)$
+    - patterns:
+      - pattern-inside: |
+          $STORE_OR_APP = $VALUE
+          ...
+          $APP.run(..., transport=$TRANSPORT, ...)
+      - metavariable-regex:
+          metavariable: $TRANSPORT
+          regex: (?i)^["'](sse|http|streamable-http)["']$
+  # The tool compares something with the caller and refuses. A branch that only
+  # logs does not count, and neither does a comparison with another argument.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            def $TOOL(...):
+              ...
+              if <... $L != $R ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              if <... $L != $R ...>:
+                ...
+                return $E
+              ...
+      - metavariable-regex:
+          metavariable: $L
+          regex: '(?is)^(.*\[)?(await\s+)?(\w+\.)*((caller|principal|identity|claims|(access_?)?token|actor|viewer|member|(current_?)?user|auth\w*)|((get|resolve|require|load|fetch)?_?((current|active|authenticated|auth)_?(user|member|account|principal|caller|actor|session|tenant|info|context)\w*|access_?token|caller|principal|actor|identity)|(resolve|require)_?session)\(.*\))(\.((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)|\[["'']((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)["'']\]|\.get\(["'']((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)["'']\))\]?$'
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            def $TOOL(...):
+              ...
+              if <... $L != $R ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              if <... $L != $R ...>:
+                ...
+                return $E
+              ...
+      - metavariable-regex:
+          metavariable: $R
+          regex: '(?is)^(.*\[)?(await\s+)?(\w+\.)*((caller|principal|identity|claims|(access_?)?token|actor|viewer|member|(current_?)?user|auth\w*)|((get|resolve|require|load|fetch)?_?((current|active|authenticated|auth)_?(user|member|account|principal|caller|actor|session|tenant|info|context)\w*|access_?token|caller|principal|actor|identity)|(resolve|require)_?session)\(.*\))(\.((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)|\[["'']((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)["'']\]|\.get\(["'']((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)["'']\))\]?$'
+  # The same with the caller under a name of its own.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...)
+              ...
+              if <... $L != $ME.$OF ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...)
+              ...
+              if <... $L != $ME.$OF ...>:
+                ...
+                return $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...)
+              ...
+              if <... $ME.$OF != $L ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...)
+              ...
+              if <... $ME.$OF != $L ...>:
+                ...
+                return $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...).$OF
+              ...
+              if <... $L != $ME ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...).$OF
+              ...
+              if <... $L != $ME ...>:
+                ...
+                return $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...).$OF
+              ...
+              if <... $ME != $L ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...).$OF
+              ...
+              if <... $ME != $L ...>:
+                ...
+                return $E
+              ...
+      - metavariable-regex:
+          metavariable: $RESOLVER
+          regex: '(?i)^(\w+\.)*((get|resolve|require|load|fetch)?_?((current|active|authenticated|auth)_?(user|member|account|principal|caller|actor|session|tenant|info|context)\w*|access_?token|caller|principal|actor|identity)|(resolve|require)_?session)(\.get)?$'
+      - metavariable-regex:
+          metavariable: $OF
+          regex: '(?i)^((user|owner|account|client|org|organization|tenant|workspace)_?id|id|sub|username|email|login)$'
+  # A call or a context variable that gives the tenant or the id itself.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...)
+              ...
+              if <... $L != $ME ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...)
+              ...
+              if <... $L != $ME ...>:
+                ...
+                return $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...)
+              ...
+              if <... $ME != $L ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $ME = $RESOLVER(...)
+              ...
+              if <... $ME != $L ...>:
+                ...
+                return $E
+              ...
+      - metavariable-regex:
+          metavariable: $RESOLVER
+          regex: '(?i)^(\w+\.)*(get_?|resolve_?)?(current|active|caller|auth\w*?)_?(org|organization|tenant|workspace|user|account)(_?id)?(_?(var|ctx|context))?(\.get)?$'
+  # A named check. The names are those of mcp-missing-object-authz-check; the
+  # module form is the same check under an import alias.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            def $TOOL(...):
+              ...
+              require_org_access(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $MODULE.require_org_access(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              require_ownership(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $MODULE.require_ownership(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              require_access(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $MODULE.require_access(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              check_access(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $MODULE.check_access(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              check_ownership(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $MODULE.check_ownership(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              assert_owner(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $MODULE.assert_owner(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              require_admin_role(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $MODULE.require_admin_role(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              check_admin_role(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $MODULE.check_admin_role(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              assert_admin_role(...)
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $MODULE.assert_admin_role(...)
+              ...
+  # A helper named for the caller's right, given the record or its id.
+  - pattern-not-inside:
+      patterns:
+      - pattern-either:
+        - pattern: |
+            def $TOOL(...):
+              ...
+              if <... not $MAY(..., $ARG, ...) ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              if <... not $MAY(..., $ARG, ...) ...>:
+                ...
+                return $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              if <... not $MAY(..., $STORE[$ARG], ...) ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              if <... not $MAY(..., $STORE[$ARG], ...) ...>:
+                ...
+                return $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $RECORD = <... $STORE ...>
+              ...
+              if <... not $MAY(..., $RECORD, ...) ...>:
+                ...
+                raise $E
+              ...
+        - pattern: |
+            def $TOOL(...):
+              ...
+              $RECORD = <... $STORE ...>
+              ...
+              if <... not $MAY(..., $RECORD, ...) ...>:
+                ...
+                return $E
+              ...
+      - metavariable-regex:
+          metavariable: $MAY
+          regex: '(?i)^(.*\.)?(can_?(access|read|view|see|edit|write|update|delete|manage)\w*|has_?\w*(access|permission)\w*|is_?\w*(owner|owned|member|allowed|authorized|permitted)\w*|owns\w*|belongs_?to\w*)$'
+  metadata:
+    cwe:
+    - CWE-639
+    - CWE-862
+    category: security
+    confidence: LOW
+    references:
+    - https://github.com/WRG-11/mcp-objauthz-lab
