@@ -36,7 +36,7 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 - Do not modify server source; only change tool/resource arguments and request headers.
 - `node challenge.js s2` leaves S2 vulnerable and sets the other twenty-one to `fixed`.
   Add `--fixed` to close S2 as well and check that your exploit stops working.
-- **Every scenario defaults to `vuln` when its variable is unset.** Run the bare
+- Every scenario defaults to `vuln` when its variable is unset. Run the bare
   `node src/server.js` and all twenty-two bugs are live at once: as an ordinary user you
   can reach another org's data through many different tools/resources, which makes S1
   ("find the one tool") unanswerable and turns the rest into guess-which-one-was-meant.
