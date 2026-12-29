@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `mcp-missing-object-authz-check` was silent when a tool returned one field of the object
+  (`return note.body`). It now reports it, except for an id, a status or a count.
+- The S1 rule and the Python S3 rule reported correct code that keeps one scope under two
+  names (`note.org_id` against `session.tenant_id`). Two short groups now count as one name
+  each, and `detection/README.md` lists them with the case they get wrong.
+- The S1 rule did not know its own guards under an import alias or behind a module name.
 - `mcp-write-parent-from-client-argument` and its Python sibling took a call that names
   only a permission (`requireScope(session, "notes:write")`) for a check of the
   destination. It says what the key may do, not where.
@@ -112,6 +118,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `mcp-in-memory-store-without-caller-check-py`: a Python tool that reads, changes or deletes a
+  record in a module-level dict by the id the client sends, or returns the whole dict for `all`.
+  Published MCP servers keep sessions and tasks that way, and the S1 rule did not see it. It
+  asks for a sign of more than one user in the same file, and is a WARNING with LOW confidence.
 - `docs/detection-map.md`: one row per vulnerability with its exercise, its Semgrep rule, its
   Sigma rule and a published case, and what a run of all 22 scenarios found and missed.
 - The GitHub Action says when a scan is incomplete. A rule that runs over semgrep's time
