@@ -18,6 +18,18 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "build(deps)"
+  # The base image in the Dockerfile, pinned by digest.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # The oldest supported Node.js release is a decision, not a bump: package.json,
+    # the README and CI name it too.
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "build(deps)"
   # Keep the CI actions current + SHA-resolvable.
   - package-ecosystem: "github-actions"
     directory: "/"

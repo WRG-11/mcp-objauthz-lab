@@ -84,13 +84,40 @@ open [`solutions/`](solutions/). Each runs locally in under 5 minutes.
 
 Walkthroughs with hints and answers are in [`docs/scenarios.md`](docs/scenarios.md).
 
+### With your own MCP client
+
+`challenge.js` starts the server with one scenario vulnerable and the rest fixed. For Claude
+Code, after `npm install`:
+
+```bash
+claude mcp add objauthz-lab -- node "$PWD/challenge.js" s2
+```
+
+Claude Desktop, Cursor and the HTTP scenarios are in
+[Connect a client](challenges/README.md#connect-a-client).
+
+### In a container
+
+No Node.js needed. The first `run` prints the PoC, the second serves S2 to your client over
+stdio, and the third serves S10 over HTTP to this machine only:
+
+```bash
+docker build -t mcp-objauthz-lab .
+docker run --rm mcp-objauthz-lab
+claude mcp add objauthz-lab -- docker run --rm -i mcp-objauthz-lab challenge.js s2
+docker run --rm -p 127.0.0.1:3010:3010 mcp-objauthz-lab challenge.js s10
+```
+
+Keep `127.0.0.1` in the last command. Without it Docker publishes the port on every
+interface of your machine.
+
 ## Quickstart (< 5 minutes)
 
 Requirements: Node.js 22 or later.
 
 ```bash
 npm install
-npm test    # 241 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
+npm test    # 254 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
 npm run poc # 84-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```
@@ -190,6 +217,7 @@ What each toggle changes, and how to isolate one scenario, is in
 - [`docs/hunt-checklist.md`](docs/hunt-checklist.md): what to read when auditing a real multi-tenant MCP server.
 - [`docs/architecture.md`](docs/architecture.md): the file map and the identity model.
 - [`docs/configuration.md`](docs/configuration.md): the environment variables.
+- [`docs/detection-map.md`](docs/detection-map.md): each vulnerability with its exercise, its code rule, its log rule and a published case.
 - [`docs/detection-notes.md`](docs/detection-notes.md): what the rules were measured to catch and miss.
 - [`skills/mcp-audit/`](skills/mcp-audit/README.md): the agent skill that audits a whole MCP server.
 

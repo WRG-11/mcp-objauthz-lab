@@ -44,6 +44,7 @@ jobs:
           node --check src/archive.js
           node --check src/note-markdown.js
           node --check poc/exploit.js
+          node --check challenge.js
           node --check test/auth.test.js
           node --check test/store.test.js
       - name: unit tests (auth.js + store.js pure functions, node:test)
@@ -59,6 +60,22 @@ jobs:
         run: npm test
       - name: two-way gate on the newest release
         run: npm run poc
+
+  container:
+    name: the README's container commands
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: install dependencies (the test is an MCP client)
+        run: npm ci --no-audit --no-fund
+      - name: build the image and run what the README says
+        run: node --test test/first-run.test.js
+        env:
+          LAB_TEST_DOCKER: "1"
 
   detection-rules:
   # The job name carries NO count on purpose. Branch protection pins a
