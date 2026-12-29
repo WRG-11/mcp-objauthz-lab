@@ -46,13 +46,13 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 
 Run `npm install` once. The examples below open S2; put the number of your challenge there.
 
-**Claude Code**, from the lab's folder:
+Claude Code, from the lab's folder:
 
 ```bash
 claude mcp add objauthz-lab -- node "$PWD/challenge.js" s2
 ```
 
-**Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`):
+Claude Desktop (`claude_desktop_config.json`) or Cursor (`.cursor/mcp.json`):
 
 ```json
 {
@@ -74,7 +74,7 @@ That returns Alice's own notes.
 A model may name the flaw as soon as it sees a result, or solve the page for you if you paste
 it. Decide on the calls yourself.
 
-**S10, S11, S16, S18, S20 and S22** use HTTP. Start the server in one terminal and connect to it
+S10, S11, S16, S18, S20 and S22 use HTTP. Start the server in one terminal and connect to it
 from another. The endpoint itself asks for the token of the person you play (S16 is about that),
 and a challenge may name one more header:
 
