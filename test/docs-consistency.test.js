@@ -57,6 +57,9 @@ test("each challenge's Setup pins every OTHER scenario to fixed", () => {
 
   for (const file of files) {
     const n = Number(file.match(/^s(\d+)\.md$/)[1]);
+    // test/first-run.test.js checks what challenge.js leaves open.
+    if (read(`challenges/${file}`).includes(`\nnode challenge.js s${n} `)) continue;
+
     const setup = read(`challenges/${file}`)
       .split("\n")
       .find((l) => /^LAB_.*node src\/(http-)?server\.js/.test(l));
@@ -498,16 +501,6 @@ test("README's first-screen PoC excerpt comes from the expected-output block", (
   assert.ok(rows.length >= 3, "excerpt is too short to show anything");
   const stray = rows.filter((l) => !full.includes(l));
   assert.deepEqual(stray, [], "excerpt lines that are not in the expected-output block");
-});
-
-// ── the host config in challenges/README sets every toggle ─────────────────
-test("challenges/README's MCP host config lists every scenario toggle", () => {
-  const env = read("challenges/README.md").match(/"env":\s*\{([^}]*)\}/);
-  assert.ok(env, "challenges/README.md no longer has an MCP host env block");
-  for (const t of toggles) {
-    const key = t === "LAB_S1" ? /"LAB_(MODE|S1)"/ : new RegExp(`"${t}"`);
-    assert.match(env[1], key, `host config env omits ${t}`);
-  }
 });
 
 // ── how many object-authz rules reach Python ───────────────────────────────

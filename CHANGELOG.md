@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `node challenge.js s2` starts the server for one challenge: that scenario vulnerable, the
+  others fixed. `--fixed` closes it as well. The challenge pages use it in place of a line
+  with twenty-two variables that did not run in PowerShell. S3's page still has the line.
+- How to connect Claude Code, Claude Desktop and Cursor. The Claude Desktop example that
+  was there left all twenty-two scenarios open at once, so S1 had more than one answer.
+- A `Dockerfile`. The image runs as an unprivileged user, and the documented command
+  publishes the port on `127.0.0.1` only.
+- S10 and S11 say that the HTTP endpoint asks for a bearer token. Without one the client got
+  a 401 that the page did not explain.
+- The PoC picks free ports. With a challenge running on 3010 it waited thirty seconds and then
+  failed without the reason.
+- `test/first-run.test.js` runs these commands as they stand in the Markdown.
+
 ### Security
 
 - The read-only key `alice-readonly-token` could create, change and delete notes, also

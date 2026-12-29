@@ -33,32 +33,58 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 - Each challenge runs the server on your machine, with no third party: over stdio,
   or over HTTP on `127.0.0.1` for S10, S11, S16, S18, S20 and S22.
 - Use any MCP client (the included `poc/exploit.js`, Claude Desktop, Cursor, etc.).
-- Do not modify server source; only change env vars and tool/resource arguments.
-- The toggles are independent: setting `LAB_S2` never changes S1/S3/S4/S5/S6/S7/S8/S9/S10/S11/S12/S13/S14/S15/S16/S17/S18/S19/S20/S21/S22.
-- **But every scenario defaults to `vuln` when its variable is unset**, so
-  "independent" is not "off". Each challenge's Setup block therefore pins the
-  other twenty-one to `fixed`. Run the bare `LAB_S2=vuln node src/server.js` and all
-  twenty-two bugs are live at once: as an ordinary user you can reach another org's
-  data through many different tools/resources, which makes S1 ("find the one
-  tool") unanswerable and turns the rest into guess-which-one-was-meant.
+- Do not modify server source; only change tool/resource arguments and request headers.
+- `node challenge.js s2` leaves S2 vulnerable and sets the other twenty-one to `fixed`.
+  Add `--fixed` to close S2 as well and check that your exploit stops working.
+- **Every scenario defaults to `vuln` when its variable is unset.** Run the bare
+  `node src/server.js` and all twenty-two bugs are live at once: as an ordinary user you
+  can reach another org's data through many different tools/resources, which makes S1
+  ("find the one tool") unanswerable and turns the rest into guess-which-one-was-meant.
+  The variables are in [`docs/configuration.md`](../docs/configuration.md).
 
-## How to interact with the server
+## Connect a client
 
-Except for S10, S11, S16, S18, S20 and S22, which use the HTTP server (see their Setup), the lab uses
-the stdio transport. The easiest way to call tools interactively is
-to wire it into an MCP host (Claude Desktop, Cursor) or write a small client
-using `@modelcontextprotocol/sdk`. See `poc/exploit.js` for a working example.
+Run `npm install` once. The examples below open S2; put the number of your challenge there.
 
-Quick Claude Desktop config (`claude_desktop_config.json`):
+**Claude Code**, from the lab's folder:
+
+```bash
+claude mcp add objauthz-lab -- node "$PWD/challenge.js" s2
+```
+
+**Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`):
 
 ```json
 {
   "mcpServers": {
     "objauthz-lab": {
       "command": "node",
-      "args": ["/absolute/path/to/mcp-objauthz-lab/src/server.js"],
-      "env": { "LAB_MODE": "vuln", "LAB_S2": "vuln", "LAB_S3": "vuln", "LAB_S4": "vuln", "LAB_S5": "vuln", "LAB_S6": "vuln", "LAB_S7": "vuln", "LAB_S8": "vuln", "LAB_S9": "vuln", "LAB_S10": "vuln", "LAB_S11": "vuln", "LAB_S12": "vuln", "LAB_S13": "vuln", "LAB_S14": "vuln", "LAB_S15": "vuln", "LAB_S16": "vuln", "LAB_S17": "vuln", "LAB_S18": "vuln", "LAB_S19": "vuln", "LAB_S20": "vuln", "LAB_S21": "vuln", "LAB_S22": "vuln" }
+      "args": ["/absolute/path/to/mcp-objauthz-lab/challenge.js", "s2"]
     }
   }
 }
 ```
+
+The client starts the server itself. Then ask it for the call you want, for example:
+
+> Call `note_search` with token `alice-token` and `q` set to an empty string. Print the raw result.
+
+That returns Alice's own notes.
+
+A model may name the flaw as soon as it sees a result, or solve the page for you if you paste
+it. Decide on the calls yourself.
+
+**S10, S11, S16, S18, S20 and S22** use HTTP. Start the server in one terminal and connect to it
+from another. The endpoint itself asks for the token of the person you play (S16 is about that),
+and a challenge may name one more header:
+
+```bash
+node challenge.js s10
+claude mcp add --transport http objauthz-lab http://127.0.0.1:3010/mcp --header "Authorization: Bearer alice-token" --header "X-Example: value"
+```
+
+If port 3010 is taken, set `PORT` before you start the server and use that number in the address.
+
+To change the challenge, remove the entry (`claude mcp remove objauthz-lab`) and add the next one.
+S18 and S19 ask for requests that a client may refuse to send. For those, write a few lines with
+`@modelcontextprotocol/sdk` or use `curl`; [`poc/exploit.js`](../poc/exploit.js) is a working client.

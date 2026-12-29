@@ -1,0 +1,7 @@
+# Nothing goes into the image unless it is named here.
+*
+!package.json
+!package-lock.json
+!src
+!poc
+!challenge.js
