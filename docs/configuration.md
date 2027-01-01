@@ -42,7 +42,9 @@ The HTTP server (`src/http-server.js`, used by S10, S11, S16, S18, S20 and S22) 
 | `HOST` | `127.0.0.1` | Address it binds. Change it only if a non-loopback listener is intentional: the server is vulnerable by default |
 | `ALLOWED_HOSTS` | none | More names a client reaches it by, separated by commas and without a port. `localhost`, `127.0.0.1`, `[::1]` and the address in `HOST` always work |
 
-Run all scenarios in their fixed state:
+## All scenarios fixed
+
+`LAB_MODE=fixed` is not enough: it is the old name of `LAB_S1` and closes S1 only.
 
 ```bash
 # Linux / macOS
@@ -52,7 +54,9 @@ LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LA
 $env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; $env:LAB_S14='fixed'; $env:LAB_S15='fixed'; $env:LAB_S16='fixed'; $env:LAB_S17='fixed'; $env:LAB_S18='fixed'; $env:LAB_S19='fixed'; $env:LAB_S20='fixed'; $env:LAB_S21='fixed'; $env:LAB_S22='fixed'; $env:LAB_S23='fixed'; npm start
 ```
 
-Isolate one scenario (e.g. test only S2):
+## One scenario
+
+S2 open, the rest fixed:
 
 ```bash
 node challenge.js s2

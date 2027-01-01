@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `node challenge.js s2` starts the server for one challenge: that scenario vulnerable, the
   others fixed. `--fixed` closes it as well. The challenge pages use it in place of a line
-  with twenty-two variables that did not run in PowerShell. S3's page still has the line.
+  with twenty-two variables that did not run in PowerShell.
 - How to connect Claude Code, Claude Desktop and Cursor. The Claude Desktop example that
   was there left all twenty-two scenarios open at once, so S1 had more than one answer.
 - A `Dockerfile`. The image runs as an unprivileged user, and the documented command
@@ -219,6 +219,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `detection/README.md` starts with how to run the rules and what a result means. How they were
+  measured moved to `docs/detection-notes.md`, which is rewritten, and the README's section on the rules is shorter.
+- The command that fixes every scenario is in `docs/configuration.md` only. The README says that
+  `LAB_MODE=fixed` closes S1 and nothing else, and that the action can be pinned to a commit.
+- S3's page starts with `node challenge.js s3`, like the others. `challenges/README.md` names four
+  scenarios to start with.
+- `docs/detection-map.md` no longer links a Sigma rule that was removed from wrg-sigma-rules.
 - `mcp-write-parent-from-client-argument` and its Python sibling leave out test files.
   On 54 public repositories 340 of their 415 findings were in one. `detection/README.md`
   lists the paths, and what this misses.

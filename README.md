@@ -37,8 +37,8 @@ build scopes the result to the caller's own tenant.
 ## Why this lab exists
 
 Most MCP security attention goes to prompt injection and tool poisoning.
-Object-level authorization is a different class, and the usual prompt-injection
-test suites and scanners do not find it. When an MCP server is multi-tenant, every
+Object-level authorization is a different class. The request is well formed and carries no hidden
+instruction, so looking for malicious text does not reveal it. When an MCP server is multi-tenant, every
 tool that resolves an object from a client-supplied id must verify the caller is
 allowed to touch that object. Miss the check on a single tool and a caller in one
 tenant can read or change another tenant's objects.
@@ -118,7 +118,7 @@ Requirements: Node.js 22 or later.
 
 ```bash
 npm install
-npm test    # 260 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
+npm test    # 261 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
 npm run poc # 90-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```
@@ -147,30 +147,17 @@ would have no coverage at all.
 
 ## Detection rules
 
-[`detection/`](detection/README.md) ships 58 [Semgrep](https://semgrep.dev)
-rules that flag these patterns in your own MCP server source, not just this
-lab's. There is one per code shape above, with Python siblings where the
-JavaScript spelling cannot parse as Python, plus Go, Rust, Kotlin, Java, Ruby, PHP, C#,
-and Swift language packs. Five additional rules cover file paths, dynamic code
-execution, and outbound requests, one covers a stored secret in a tool result, two cover an HTTP endpoint that asks for no caller, two cover a token whose audience is never read, one covers a session continued without asking whose it is, and one covers a Python dict that every caller shares. Twelve of the twenty-two object-authz rules run against Python, in the
-same rule as JavaScript/TypeScript or as a `-py` sibling, which matters because the
-reference MCP SDKs ship in both.
+[`detection/`](detection/README.md) ships 58 [Semgrep](https://semgrep.dev) rules that look for these
+bugs in the source of your own MCP server. Twelve
+of the twenty-two object-authz rules run against Python as well as JavaScript and TypeScript. Go, Rust, Kotlin, Java, Ruby, PHP, C# and
+Swift have three rules each. Five Sigma rules read a log of tool calls instead.
 
-Measured against this lab's own source on 2027-01-01, the rules report a line in the
-handlers of 11 of the 23 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13, S15, S17). S14 and
-S19 to S23 have no rule.
-S1, S3, S5, S12, S16 and S18 have their fix written in the same handler behind a runtime toggle, which the
-rules deliberately read as present.
-An earlier count listed S1 as flagged; that finding was on `note_get`, a correctly
-authorized handler, and is fixed. Scanned on 2026-12-23, the rules produce zero
-findings on the compiled `@modelcontextprotocol/sdk` 1.32.2, with a planted canary
-proving the scan reached it; two rules timed out on its `types.js`.
-Semgrep gives each rule a time limit per file (5 seconds by default). A rule that runs over it reports
-nothing for that file, so for large files raise `--timeout` and check the scan's `errors`. The GitHub Action below does both. The
-per-scenario breakdown is in [`detection/README.md`](detection/README.md) and the
-measurement notes are in [`docs/detection-notes.md`](docs/detection-notes.md).
+A finding is a question to answer, and a clean scan is not proof: on this lab's own source, with a bug in
+every scenario, the rules report 11 of the 23 scenarios.
+[What a result means](detection/README.md#what-a-result-means) says which ones and why, and
+[the measurement notes](docs/detection-notes.md) give the false alarms on public code.
 
-Drop it into your own MCP server's CI as a GitHub Action. Findings upload to
+To run them in your own CI, use the GitHub Action. Findings upload to
 your repo's Security tab, so the calling workflow needs
 `security-events: write`:
 
@@ -183,6 +170,9 @@ steps:
     with:
       path: src/   # your MCP server source
 ```
+
+`@main` follows every change in this repository. Put a full commit hash there if a new rule must not fail
+your build unannounced.
 
 ## Audit a whole MCP server
 
@@ -198,18 +188,12 @@ single report with a severity per finding.
 
 The lab is a multi-tenant note server exposing thirty-three MCP tools and one MCP resource
 across twenty-three independent authorization scenarios. Each scenario has its own toggle, `LAB_S1`
-to `LAB_S23`, and every toggle defaults to `vuln`. Run all scenarios in their fixed state:
+to `LAB_S23`, and every toggle defaults to `vuln`:
 
-```bash
-# Linux / macOS
-LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed LAB_S16=fixed LAB_S17=fixed LAB_S18=fixed LAB_S19=fixed LAB_S20=fixed LAB_S21=fixed LAB_S22=fixed LAB_S23=fixed npm start
+- One scenario open, the rest fixed: `node challenge.js s2`
+- All of them fixed: the command is in [`docs/configuration.md`](docs/configuration.md#all-scenarios-fixed)
 
-# Windows PowerShell
-$env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; $env:LAB_S14='fixed'; $env:LAB_S15='fixed'; $env:LAB_S16='fixed'; $env:LAB_S17='fixed'; $env:LAB_S18='fixed'; $env:LAB_S19='fixed'; $env:LAB_S20='fixed'; $env:LAB_S21='fixed'; $env:LAB_S22='fixed'; $env:LAB_S23='fixed'; npm start
-```
-
-What each toggle changes, and how to isolate one scenario, is in
-[`docs/configuration.md`](docs/configuration.md).
+`LAB_MODE` is the old name of the S1 toggle. `LAB_MODE=fixed` closes S1 only.
 
 ## More documentation
 
@@ -219,7 +203,7 @@ What each toggle changes, and how to isolate one scenario, is in
 - [`docs/architecture.md`](docs/architecture.md): the file map and the identity model.
 - [`docs/configuration.md`](docs/configuration.md): the environment variables.
 - [`docs/detection-map.md`](docs/detection-map.md): each vulnerability with its exercise, its code rule, its log rule and a published case.
-- [`docs/detection-notes.md`](docs/detection-notes.md): what the rules were measured to catch and miss.
+- [`docs/detection-notes.md`](docs/detection-notes.md): how the rules were measured, and their known limits.
 - [`skills/mcp-audit/`](skills/mcp-audit/README.md): the agent skill that audits a whole MCP server.
 
 ## Scenario reference

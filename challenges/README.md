@@ -1,7 +1,8 @@
 # Challenges
 
 Twenty-three independent BOLA scenarios, each runnable in under 5 minutes.
-Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
+New to this? Start with S1, S4, S16 and S19, which are marked Beginner. After that, take them in any
+order. Solutions are in [`../solutions/`](../solutions/).
 
 | # | File | Pattern | Difficulty |
 |---|---|---|---|

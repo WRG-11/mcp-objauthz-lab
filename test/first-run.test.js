@@ -133,8 +133,6 @@ test("challenge.js refuses what it does not know, and says how to call it", () =
 
 test("every challenge page starts its own scenario", () => {
   for (const id of ids) {
-    // S3 still has the long line; docs-consistency.test.js holds that form.
-    if (id === "s3" && !read("challenges/s3.md").includes("challenge.js")) continue;
     const lines = commands(`challenges/${id}.md`).filter((l) => l.startsWith("node challenge.js"));
     assert.deepEqual(lines.map((l) => l.split(/\s+#/)[0]), [`node challenge.js ${id}`], id);
   }
