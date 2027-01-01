@@ -84,6 +84,9 @@ but forgets to check *whether you may touch this object*":
 - [ ] A second entrance to a checked operation (→ S22). For each function that a tool
   calls, find the HTTP routes that call it too. Compare what runs before it on each way:
   middleware, scopes, input checks. Then send the refused request through the tool.
+- [ ] A check that cannot read its input (→ S23). For each function that refuses a request, list
+  the ways out that neither compare nor refuse: no id in the path, an empty list, a pattern
+  that did not match, a `catch` that goes on. Send a request that takes each of them.
 - [ ] The siblings a fix did not touch (→ S1). When a changelog or commit says an
   authorization bug was fixed, read the neighbouring handlers that the commit left
   alone.

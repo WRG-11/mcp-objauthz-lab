@@ -6,7 +6,7 @@
 
 A vulnerable-by-design [MCP](https://modelcontextprotocol.io) server for practising
 object-level authorization bugs (BOLA / IDOR, [CWE-639](https://cwe.mitre.org/data/definitions/639.html),
-[CWE-862](https://cwe.mitre.org/data/definitions/862.html)) in MCP tools. Twenty-two hands-on
+[CWE-862](https://cwe.mitre.org/data/definitions/862.html)) in MCP tools. Twenty-three hands-on
 scenarios, each one a different variant of the bug, each with a vulnerable build and a
 fixed build.
 
@@ -19,14 +19,14 @@ npm install && npm run poc    # Node.js 22 or newer
 ```
 
 The PoC is an MCP client. It starts the server on your machine and sends the same
-cross-tenant request to both builds. Two rows of its 84-row output:
+cross-tenant request to both builds. Two rows of its 90-row output:
 
 ```
   SC   BUILD  ACTION                                         OUTCOME   EXPECT    OK
   S2   vuln   note_search  scope-as-param (Alice→org_globex) LEAKED    LEAKED    yes
   S2   fixed  note_search  scope-as-param (Alice→org_globex) SCOPED    SCOPED    yes
 
-  Two-way gate: PASS (84/84 rows OK)
+  Two-way gate: PASS (90/90 rows OK)
 ```
 
 Same caller, same request: the vulnerable build returns another tenant's notes, the fixed
@@ -81,6 +81,7 @@ open [`solutions/`](solutions/). Each runs locally in under 5 minutes.
 | [S20](challenges/s20.md) | Credential fallback: a missing key is replaced by the server's own (HTTP transport) |
 | [S21](challenges/s21.md) | Shared client: the first caller's identity serves everybody after |
 | [S22](challenges/s22.md) | The other door: the check stands on the REST route, not on the MCP tool (HTTP transport) |
+| [S23](challenges/s23.md) | Nothing to check: a path the check cannot read is let through |
 
 Walkthroughs with hints and answers are in [`docs/scenarios.md`](docs/scenarios.md).
 
@@ -117,12 +118,12 @@ Requirements: Node.js 22 or later.
 
 ```bash
 npm install
-npm test    # 254 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
-npm run poc # 84-row two-way gate: the tools/resources wired end-to-end over MCP
+npm test    # 260 tests: unit, docs-consistency, CI-hardening, PoC-output and fixture-annotation checks
+npm run poc # 90-row two-way gate: the tools/resources wired end-to-end over MCP
 npm run poc -- --json-output poc-chain-evidence.json --sarif-output poc-chain-evidence.sarif
 ```
 
-The full output, all 84 rows, is in [`docs/poc-output.md`](docs/poc-output.md).
+The full output, all 90 rows, is in [`docs/poc-output.md`](docs/poc-output.md).
 
 The PoC is a real MCP client. It spawns the server on your machine, over stdio
 and, for the HTTP scenarios (S10, S11, S16, S18, S20 and S22), over HTTP on `127.0.0.1`, with no third
@@ -137,7 +138,7 @@ are not emitted as findings.
 
 The final `ALL` rows apply that same two-way discipline to the whole server at
 once. With every scenario `fixed`, each cross-tenant route is closed while legitimate
-access (an admin's cross-org read, a user's own note) still works. Each S1-S22
+access (an admin's cross-org read, a user's own note) still works. Each S1-S23
 arm deliberately pins one toggle and leaves the rest at their `vuln` default, so
 without these rows the hardened build that [Run modes](#run-modes) tells you to run
 would have no coverage at all.
@@ -155,9 +156,9 @@ execution, and outbound requests, one covers a stored secret in a tool result, t
 same rule as JavaScript/TypeScript or as a `-py` sibling, which matters because the
 reference MCP SDKs ship in both.
 
-Measured against this lab's own source on 2026-12-26, the rules report a line in the
-handlers of 11 of the 22 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13, S15, S17). S14 and
-S19 to S22 have no rule.
+Measured against this lab's own source on 2027-01-01, the rules report a line in the
+handlers of 11 of the 23 scenarios (S2, S4, S6, S7, S8, S9, S10, S11, S13, S15, S17). S14 and
+S19 to S23 have no rule.
 S1, S3, S5, S12, S16 and S18 have their fix written in the same handler behind a runtime toggle, which the
 rules deliberately read as present.
 An earlier count listed S1 as flagged; that finding was on `note_get`, a correctly
@@ -195,16 +196,16 @@ single report with a severity per finding.
 
 ## Run modes
 
-The lab is a multi-tenant note server exposing thirty-two MCP tools and one MCP resource
-across twenty-two independent authorization scenarios. Each scenario has its own toggle, `LAB_S1`
-to `LAB_S22`, and every toggle defaults to `vuln`. Run all scenarios in their fixed state:
+The lab is a multi-tenant note server exposing thirty-three MCP tools and one MCP resource
+across twenty-three independent authorization scenarios. Each scenario has its own toggle, `LAB_S1`
+to `LAB_S23`, and every toggle defaults to `vuln`. Run all scenarios in their fixed state:
 
 ```bash
 # Linux / macOS
-LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed LAB_S16=fixed LAB_S17=fixed LAB_S18=fixed LAB_S19=fixed LAB_S20=fixed LAB_S21=fixed LAB_S22=fixed npm start
+LAB_S1=fixed LAB_S2=fixed LAB_S3=fixed LAB_S4=fixed LAB_S5=fixed LAB_S6=fixed LAB_S7=fixed LAB_S8=fixed LAB_S9=fixed LAB_S10=fixed LAB_S11=fixed LAB_S12=fixed LAB_S13=fixed LAB_S14=fixed LAB_S15=fixed LAB_S16=fixed LAB_S17=fixed LAB_S18=fixed LAB_S19=fixed LAB_S20=fixed LAB_S21=fixed LAB_S22=fixed LAB_S23=fixed npm start
 
 # Windows PowerShell
-$env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; $env:LAB_S14='fixed'; $env:LAB_S15='fixed'; $env:LAB_S16='fixed'; $env:LAB_S17='fixed'; $env:LAB_S18='fixed'; $env:LAB_S19='fixed'; $env:LAB_S20='fixed'; $env:LAB_S21='fixed'; $env:LAB_S22='fixed'; npm start
+$env:LAB_S1='fixed'; $env:LAB_S2='fixed'; $env:LAB_S3='fixed'; $env:LAB_S4='fixed'; $env:LAB_S5='fixed'; $env:LAB_S6='fixed'; $env:LAB_S7='fixed'; $env:LAB_S8='fixed'; $env:LAB_S9='fixed'; $env:LAB_S10='fixed'; $env:LAB_S11='fixed'; $env:LAB_S12='fixed'; $env:LAB_S13='fixed'; $env:LAB_S14='fixed'; $env:LAB_S15='fixed'; $env:LAB_S16='fixed'; $env:LAB_S17='fixed'; $env:LAB_S18='fixed'; $env:LAB_S19='fixed'; $env:LAB_S20='fixed'; $env:LAB_S21='fixed'; $env:LAB_S22='fixed'; $env:LAB_S23='fixed'; npm start
 ```
 
 What each toggle changes, and how to isolate one scenario, is in
@@ -343,6 +344,11 @@ A client opened for the first caller serves the ones after. `note_list_pooled`, 
 A REST route checks the owner, and the MCP tool for the same operation does not. `note_markdown`, CWE-424, toggle `LAB_S22`.
 [Challenge](challenges/s22.md), [walkthrough](docs/scenarios.md#scenario-s22-the-other-door).
 
+## Scenario S23 (nothing to check)
+
+A check reads the organization from a path, and a path that names none is let through. `notes_api_get`, CWE-862, toggle `LAB_S23`.
+[Challenge](challenges/s23.md), [walkthrough](docs/scenarios.md#scenario-s23-nothing-to-check).
+
 ## Safety / scope
 
 This server is vulnerable by design. Do not deploy it on a reachable network or use
@@ -358,7 +364,7 @@ The most useful contribution to a detection ruleset is a false positive:
 a rule that fires on correctly authorized code. A gate wider than the defect
 it targets gets switched off, and a switched-off rule protects nothing, so
 those are treated as real defects here. Misses are just as welcome; the rules
-flag 11 of the 22 scenarios against this lab's own source and
+flag 11 of the 23 scenarios against this lab's own source and
 [`detection/README.md`](detection/README.md) says why.
 
 There is an issue template for each, and questions can go in an issue as well. [`CONTRIBUTING.md`](CONTRIBUTING.md) has

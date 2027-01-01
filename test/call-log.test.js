@@ -107,6 +107,7 @@ const EXPLOITS = {
   s20: [call("archive_list", { token: B })],
   s21: [call("note_list_pooled", { token: A }), call("note_list_pooled", { token: B })],
   s22: [call("note_markdown", { token: B, id: "n_acme_1" })],
+  s23: [call("notes_api_get", { token: B, path: "/notes/n_acme_1" })],
 };
 
 const ORDINARY = [
@@ -130,6 +131,7 @@ const ORDINARY = [
   call("archive_list", { token: A }, { "x-archive-key": "lab-not-a-real-key-archive-acme" }),
   call("note_list_pooled", { token: A }),
   call("note_markdown", { token: A, id: "n_acme_1" }),
+  call("notes_api_get", { token: A, path: "/orgs/org_acme/notes" }),
   call("note_delete", { token: A, id: "n_acme_2" }),
 ];
 
@@ -155,11 +157,11 @@ test("every exploit leaves one line per call, and names another org where it cro
   }
 });
 
-test("twenty-one ordinary calls write twenty-one lines, and only the admin's names another org", async () => {
+test("twenty-two ordinary calls write twenty-two lines, and only the admin's names another org", async () => {
   const t = await lab();
   for (const c of ORDINARY) await t.run(c);
-  assert.equal(ORDINARY.length, 21);
-  assert.equal(t.lines.length, 21);
+  assert.equal(ORDINARY.length, 22);
+  assert.equal(t.lines.length, 22);
   assert.deepEqual(t.records().filter(foreign).map((r) => [r.tool, r.caller_role]), [
     ["note_admin_get", "admin"],
   ]);

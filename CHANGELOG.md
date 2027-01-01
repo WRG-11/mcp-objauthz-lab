@@ -118,6 +118,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- S23, a check that reads the organization from a path and lets through a path that names none
+  (`src/notes-api.js`, `notes_api_get`, `LAB_S23`, CWE-862). It follows a published advisory,
+  linked in the solution, and has no Semgrep rule.
 - `mcp-in-memory-store-without-caller-check-py`: a Python tool that reads, changes or deletes a
   record in a module-level dict by the id the client sends, or returns the whole dict for `all`.
   Published MCP servers keep sessions and tasks that way, and the S1 rule did not see it. It
@@ -133,7 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the key next to the scope a write needed, and whether a stored secret left. No
   token, argument, secret or note text is written. The caller is the one the server
   accepted, never a claim in the arguments.
-- Five Sigma rules in `detection/sigma/` that read this log. They cover all 22
+- Five Sigma rules in `detection/sigma/` that read this log. They cover all 23
   scenarios in this lab and use its field names. An admin is left out only in
   the admin tool, which the first rule names and another server has to replace.
 - S22, a check that stands on the REST route and not on the MCP tool for the same operation

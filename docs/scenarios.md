@@ -27,7 +27,7 @@ The same outlier in published software: [this advisory](https://github.com/OneUp
 describes one endpoint without the ownership check its siblings have. An earlier
 fix had covered the siblings and missed it.
 
-> The server exposes thirty-two tools in total; the ones that belong to the
+> The server exposes thirty-three tools in total; the ones that belong to the
 > later scenarios are vulnerable in their own default state. Run
 > [`challenges/s1.md`](../challenges/s1.md)'s Setup command, which pins them to
 > `fixed`, or this scenario has more than one answer.
@@ -580,9 +580,27 @@ See [`challenges/s22.md`](../challenges/s22.md).
 
 ---
 
+## Scenario S23 (nothing to check)
+
+Tool: `notes_api_get`, checked in `src/notes-api.js`  Class: CWE-862, a check that cannot read its input lets the request through  Toggle: `LAB_S23`
+
+The tool passes a path on to an API that answers for every organization. A check reads the
+organization from the path and compares it with the caller's. Some addresses name no
+organization. The vulnerable build finds nothing to compare there and lets the request
+through; the fixed build refuses it.
+
+In S20 a credential is missing and the server's own takes its place. Here the caller is known
+and the check exists, and the caller picks an address it does not understand.
+
+Challenge: You are Bob, and `/orgs/org_acme/notes` is refused. Read Acme's note.
+
+See [`challenges/s23.md`](../challenges/s23.md).
+
+---
+
 ## Proposed exercise: relationship reassignment after a checked create
 
-This is a design draft, not one of the twenty-two implemented toggles. A server
+This is a design draft, not one of the twenty-three implemented toggles. A server
 may validate a related project when creating a task, then accept a new
 `projectId` in an update without resolving that project under the same tenant.
 Checking the task being edited protects the target task; it does not prove

@@ -123,10 +123,10 @@ test("challenge.js picks HTTP for the scenarios that the PoC runs over HTTP", as
 });
 
 test("challenge.js refuses what it does not know, and says how to call it", () => {
-  for (const args of [[], ["s0"], ["s23"], ["2"], ["constructor"], ["s2", "--fix"], ["s2", "--fixed", "s3"]]) {
+  for (const args of [[], ["s0"], ["s24"], ["2"], ["constructor"], ["s2", "--fix"], ["s2", "--fixed", "s3"]]) {
     const run = spawnSync(process.execPath, [LAUNCHER, ...args], { encoding: "utf8", input: "", timeout: 30000 });
     assert.equal(run.status, 2, args.join(" "));
-    assert.match(run.stderr, /usage: node challenge\.js <s1\.\.s22> \[--fixed\]/);
+    assert.match(run.stderr, /usage: node challenge\.js <s1\.\.s23> \[--fixed\]/);
     assert.equal(run.stdout, "");
   }
 });

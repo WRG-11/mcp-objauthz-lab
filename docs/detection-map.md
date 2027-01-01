@@ -34,9 +34,10 @@ that looks for it in a log, and a published case.
 | The server's own key replaces a missing one (CWE-636) | [S20](../challenges/s20.md) | not written | [`mcp-call-touches-another-orgs-record`](../detection/sigma/mcp-call-touches-another-orgs-record.yml) | [GHSA-jxx9-px88-pj69](https://github.com/advisories/GHSA-jxx9-px88-pj69) |
 | One caller's client serves everybody (CWE-488) | [S21](../challenges/s21.md) | not written | [`mcp-call-touches-another-orgs-record`](../detection/sigma/mcp-call-touches-another-orgs-record.yml)<br>a colleague of the same organization stays silent | [GHSA-pjp5-fpmr-3349](https://github.com/advisories/GHSA-pjp5-fpmr-3349) |
 | The check stands on one entrance only (CWE-424) | [S22](../challenges/s22.md) | not written | [`mcp-call-touches-another-orgs-record`](../detection/sigma/mcp-call-touches-another-orgs-record.yml) | [GHSA-5m6c-38r8-5w76](https://github.com/advisories/GHSA-5m6c-38r8-5w76) |
+| A check lets through what it cannot read (CWE-862) | [S23](../challenges/s23.md) | not written | [`mcp-call-touches-another-orgs-record`](../detection/sigma/mcp-call-touches-another-orgs-record.yml) | [CVE-2026-137187](https://github.com/advisories/GHSA-5xhm-p3jx-2fmc) |
 
 "Not written" means that no rule exists. For S14 a draft reported only correct code; the solutions
-of S19 to S22 say what to search for by hand. The JavaScript rule is linked; versions for other languages are in
+of S19 to S23 say what to search for by hand. The JavaScript rule is linked; versions for other languages are in
 [`detection/README.md`](../detection/README.md).
 
 ## Rules for one product
@@ -68,7 +69,7 @@ These read ordinary web or application logs. They are useful if you run the prod
 
 Measured on 28 December 2026 with this lab at `9cf0b75`, wrg-sigma-rules at `b87c46f` and Semgrep
 1.174.0, over HTTP on 127.0.0.1 with the MCP SDK's client. One scenario at a time was
-vulnerable and the others were fixed.
+vulnerable and the others were fixed. S23 was added on 1 January 2027 and is not in the table.
 
 | Check | Vulnerable | Fixed |
 |---|---|---|
@@ -80,7 +81,7 @@ vulnerable and the others were fixed.
   server reads the caller's credentials and then does not refuse.
 - The lab's Sigma rules also stayed silent on 27 ordinary calls.
 - The copies without switches came from a script that is not in this repository. The source as
-  it stands can be scanned with the command below; it reports 11 of the 22 scenarios, because the rules
+  it stands can be scanned with the command below; it reports 11 of the 23 scenarios, because the rules
   read a fix behind a switch as present.
 
 ```bash
