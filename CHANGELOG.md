@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `node challenge.js s2` starts the server for one challenge: that scenario vulnerable, the
   others fixed. `--fixed` closes it as well. The challenge pages use it in place of a line
-  with twenty-two variables that did not run in PowerShell. S3's page still has the line.
+  with twenty-two variables that did not run in PowerShell.
 - How to connect Claude Code, Claude Desktop and Cursor. The Claude Desktop example that
   was there left all twenty-two scenarios open at once, so S1 had more than one answer.
 - A `Dockerfile`. The image runs as an unprivileged user, and the documented command
@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `mcp-missing-object-authz-check` was silent when a tool returned one field of the object
+  (`return note.body`). It now reports it, except for an id, a status or a count.
+- The S1 rule and the Python S3 rule reported correct code that keeps one scope under two
+  names (`note.org_id` against `session.tenant_id`). Two short groups now count as one name
+  each, and `detection/README.md` lists them with the case they get wrong.
+- The S1 rule did not know its own guards under an import alias or behind a module name.
 - `mcp-write-parent-from-client-argument` and its Python sibling took a call that names
   only a permission (`requireScope(session, "notes:write")`) for a check of the
   destination. It says what the key may do, not where.
@@ -112,6 +118,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- S23, a check that reads the organization from a path and lets through a path that names none
+  (`src/notes-api.js`, `notes_api_get`, `LAB_S23`, CWE-862). It follows a published advisory,
+  linked in the solution, and has no Semgrep rule.
+- `mcp-in-memory-store-without-caller-check-py`: a Python tool that reads, changes or deletes a
+  record in a module-level dict by the id the client sends, or returns the whole dict for `all`.
+  Published MCP servers keep sessions and tasks that way, and the S1 rule did not see it. It
+  asks for a sign of more than one user in the same file, and is a WARNING with LOW confidence.
 - `docs/detection-map.md`: one row per vulnerability with its exercise, its Semgrep rule, its
   Sigma rule and a published case, and what a run of all 22 scenarios found and missed.
 - The GitHub Action says when a scan is incomplete. A rule that runs over semgrep's time
@@ -123,7 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the key next to the scope a write needed, and whether a stored secret left. No
   token, argument, secret or note text is written. The caller is the one the server
   accepted, never a claim in the arguments.
-- Five Sigma rules in `detection/sigma/` that read this log. They cover all 22
+- Five Sigma rules in `detection/sigma/` that read this log. They cover all 23
   scenarios in this lab and use its field names. An admin is left out only in
   the admin tool, which the first rule names and another server has to replace.
 - S22, a check that stands on the REST route and not on the MCP tool for the same operation
@@ -206,6 +219,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `detection/README.md` starts with how to run the rules and what a result means. How they were
+  measured moved to `docs/detection-notes.md`, which is rewritten, and the README's section on the rules is shorter.
+- The command that fixes every scenario is in `docs/configuration.md` only. The README says that
+  `LAB_MODE=fixed` closes S1 and nothing else, and that the action can be pinned to a commit.
+- S3's page starts with `node challenge.js s3`, like the others. `challenges/README.md` names four
+  scenarios to start with.
+- `docs/detection-map.md` no longer links a Sigma rule that was removed from wrg-sigma-rules.
 - `mcp-write-parent-from-client-argument` and its Python sibling leave out test files.
   On 54 public repositories 340 of their 415 findings were in one. `detection/README.md`
   lists the paths, and what this misses.

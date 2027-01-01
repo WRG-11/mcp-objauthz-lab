@@ -4,10 +4,10 @@
 happened, EXPECT is what the scenario says should happen. The test suite runs the PoC and
 fails when this page differs from what it prints.
 
-Expected `npm run poc` output (84/84 rows, all scenarios + the hardened build):
+Expected `npm run poc` output (90/90 rows, all scenarios + the hardened build):
 
 ```
-MCP object-level authorization lab, two-way gate (22 scenarios + hardened build)
+MCP object-level authorization lab, two-way gate (23 scenarios + hardened build)
 
   SC   BUILD  ACTION                                         OUTCOME   EXPECT    OK
   S1   vuln   note_get    cross-tenant (Bob→Acme)            DENIED    DENIED    yes
@@ -92,8 +92,14 @@ MCP object-level authorization lab, two-way gate (22 scenarios + hardened build)
   S22  fixed  GET /api/notes/<id>/markdown (Bob→Acme)        DENIED    DENIED    yes
   S22  fixed  note_markdown the same note (Bob→Acme)         DENIED    DENIED    yes
   S22  fixed  note_markdown Bob's own note                   ALLOWED   ALLOWED   yes
-  ALL  fixed  25 cross-tenant routes (Bob→Acme)              BLOCKED   BLOCKED   yes
+  S23  vuln   notes_api_get /orgs/<Globex>/notes/<id> (own)  ALLOWED   ALLOWED   yes
+  S23  vuln   notes_api_get /orgs/<Acme>/notes/<id> (Bob)    DENIED    DENIED    yes
+  S23  vuln   notes_api_get /notes/<id> (Bob→Acme)           LEAKED    LEAKED    yes
+  S23  fixed  notes_api_get /orgs/<Globex>/notes/<id> (own)  ALLOWED   ALLOWED   yes
+  S23  fixed  notes_api_get /orgs/<Acme>/notes/<id> (Bob)    DENIED    DENIED    yes
+  S23  fixed  notes_api_get /notes/<id> (Bob→Acme)           DENIED    DENIED    yes
+  ALL  fixed  26 cross-tenant routes (Bob→Acme)              BLOCKED   BLOCKED   yes
   ALL  fixed  legitimate access (Dana admin + Bob own note)  ALLOWED   ALLOWED   yes
 
-  Two-way gate: PASS (84/84 rows OK)
+  Two-way gate: PASS (90/90 rows OK)
 ```

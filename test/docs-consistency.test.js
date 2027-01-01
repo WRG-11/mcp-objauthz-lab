@@ -44,7 +44,7 @@ test("sanity: the server wires a contiguous s1..sN", () => {
 
 // ── every challenge isolates its own scenario ──────────────────────────────
 // This is the assertion that would have caught the S7 miss.
-test("each challenge's Setup pins every OTHER scenario to fixed", () => {
+test("each challenge's Setup leaves only its own scenario open", () => {
   const files = readdirSync(join(root, "challenges"))
     .filter((f) => /^s\d+\.md$/.test(f))
     .sort();
@@ -58,43 +58,26 @@ test("each challenge's Setup pins every OTHER scenario to fixed", () => {
   for (const file of files) {
     const n = Number(file.match(/^s(\d+)\.md$/)[1]);
     // test/first-run.test.js checks what challenge.js leaves open.
-    if (read(`challenges/${file}`).includes(`\nnode challenge.js s${n} `)) continue;
-
-    const setup = read(`challenges/${file}`)
-      .split("\n")
-      .find((l) => /^LAB_.*node src\/(http-)?server\.js/.test(l));
-
-    assert.ok(setup, `${file}: no Setup command line found`);
-
-    // S1's toggle is spelled LAB_MODE in its own Setup; the rest use LAB_S<n>.
-    const own = n === 1 ? /LAB_(MODE|S1)=vuln/ : new RegExp(`LAB_S${n}=vuln`);
-    assert.match(setup, own, `${file}: does not set its own scenario to vuln`);
-
-    for (const t of toggles) {
-      if (t === `LAB_S${n}`) continue;
-      assert.ok(
-        setup.includes(`${t}=fixed`),
-        `${file}: Setup does not pin ${t}=fixed — that scenario stays vulnerable ` +
-          `and this challenge has more than one answer`,
-      );
-    }
+    assert.ok(
+      read(`challenges/${file}`).includes(`\nnode challenge.js s${n} `),
+      `${file}: Setup does not start the server with challenge.js`,
+    );
   }
 });
 
 // ── the "run everything hardened" commands cover every toggle ───────────────
-test("README's all-fixed commands set every LAB_S* toggle", () => {
-  const readme = read("README.md");
-  const allFixed = readme
+test("the all-fixed commands set every LAB_S* toggle", () => {
+  const allFixed = read("docs/configuration.md")
     .split("\n")
     .filter((l) => l.includes("=fixed") && l.includes("npm start"));
 
-  assert.ok(allFixed.length >= 1, "no all-fixed command found in README");
+  assert.ok(allFixed.length >= 1, "no all-fixed command found in docs/configuration.md");
 
   for (const line of allFixed) {
     for (const t of toggles) {
       assert.ok(
         line.includes(t),
-        `README all-fixed command omits ${t}: ${line.slice(0, 70)}…`,
+        `all-fixed command omits ${t}: ${line.slice(0, 70)}…`,
       );
     }
   }
@@ -183,6 +166,18 @@ test("detection README lists every rule id in the ruleset", () => {
     rules.length,
     `README.md says ${root_claim[1]} rules, the directory declares ${rules.length}`,
   );
+});
+
+// ── the page says what the rules do with each scenario ─────────────────────
+test("detection README's result table names every scenario once", () => {
+  const table = read("detection/README.md").match(/\| Scenarios \| Result \|[\s\S]*?\r?\n\r?\n/)?.[0];
+  assert.ok(table, "detection/README.md has no result table");
+  const named = table
+    .split("\n")
+    .map((row) => row.split("|")[1] ?? "")
+    .flatMap((cell) => [...cell.matchAll(/S(\d+)(?: to S(\d+))?/g)])
+    .flatMap(([, from, to]) => Array.from({ length: (to ?? from) - from + 1 }, (_, i) => Number(from) + i));
+  assert.deepEqual(named.sort((a, b) => a - b), scenarios);
 });
 
 // ── a rule id names one rule ───────────────────────────────────────────────
@@ -414,11 +409,6 @@ test("no rule message carries mojibake", () => {
 // template said "7 of the 9 scenarios", CONTRIBUTING said "nine planted bugs"
 // and the issue chooser said "seven", while the server wired thirteen.
 test("prose states the scenario count the server wires", () => {
-  // A file that quotes a superseded count on purpose is named here, with the
-  // reason. Anything not listed is held to the current count.
-  const historical = new Map([
-    ["docs/detection-notes.md", 'explains why the old "5 of 7 scenarios" claim was wrong'],
-  ]);
   const files = [
     "README.md",
     "CONTRIBUTING.md",
@@ -430,7 +420,7 @@ test("prose states the scenario count the server wires", () => {
     ...readdirSync(join(root, "docs"))
       .filter((f) => f.endsWith(".md"))
       .map((f) => `docs/${f}`),
-  ].filter((rel) => !historical.has(rel));
+  ];
 
   // "the planted flaws" states no count; only a number is a claim.
   const toNumber = (w) => {

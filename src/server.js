@@ -25,6 +25,7 @@
 //   LAB_S20            — S20: archive_list uses the server's own key when the caller sends none ("credential fallback")
 //   LAB_S21            — S21: note_list_pooled keeps the first caller's client for everybody ("shared client")
 //   LAB_S22            — S22: note_markdown skips the check that its REST route makes ("second entrance")
+//   LAB_S23            — S23: notes_api_get does not check a path that names no organization ("unreadable path")
 //
 // Each scenario is independent: set all to "fixed" to run the fully hardened server,
 // or mix vuln/fixed to isolate one scenario at a time.

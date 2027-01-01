@@ -36,13 +36,15 @@
 //   note_list_pooled  ← S21 planted bug: keeps the first caller's client for everybody
 //   note_markdown  — S22's planted bug is in src/note-markdown.js: the REST route for the
 //     same operation checks the owner, this tool does not pass the route
+//   notes_api_get  — S23's planted bug is in src/notes-api.js: a path that names no
+//     organization is not checked
 //
 // Resource inventory:
 //
 //   note://{token}/{orgId}/{noteId}  ← S8 planted bug: scope read from the URI
 //     the caller wrote, instead of the session (resources/read surface)
 //
-// Each scenario is gated by its own mode flag (modes.s1..s22 = "vuln" | "fixed").
+// Each scenario is gated by its own mode flag (modes.s1..s23 = "vuln" | "fixed").
 // Scenarios are independent: you can set any combination to "fixed" to isolate one.
 
 import { z } from "zod";
@@ -60,6 +62,7 @@ import {
 import { issueToken, verifyToken, SERVICES } from "./identity.js";
 import { listArchive, SERVER_ARCHIVE_KEY } from "./archive.js";
 import { noteAsMarkdown } from "./note-markdown.js";
+import { getFromNotesApi } from "./notes-api.js";
 
 // ── result helpers (MCP tool result shape) ─────────────────────────────────
 const ok = (obj) => ({
@@ -104,7 +107,7 @@ const unavailable = (kind = "note") => {
  * Register every tool on the server.
  * @param {import("@modelcontextprotocol/sdk/server/mcp.js").McpServer} server
  * @param {ReturnType<import("./store.js").createStore>} store
- * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed", s14: "vuln"|"fixed", s15: "vuln"|"fixed", s16: "vuln"|"fixed", s17: "vuln"|"fixed", s18: "vuln"|"fixed", s19: "vuln"|"fixed", s20: "vuln"|"fixed", s21: "vuln"|"fixed", s22: "vuln"|"fixed" }} modes
+ * @param {{ s1: "vuln"|"fixed", s2: "vuln"|"fixed", s3: "vuln"|"fixed", s4: "vuln"|"fixed", s5: "vuln"|"fixed", s6: "vuln"|"fixed", s7: "vuln"|"fixed", s8: "vuln"|"fixed", s9: "vuln"|"fixed", s10: "vuln"|"fixed", s11: "vuln"|"fixed", s12: "vuln"|"fixed", s13: "vuln"|"fixed", s14: "vuln"|"fixed", s15: "vuln"|"fixed", s16: "vuln"|"fixed", s17: "vuln"|"fixed", s18: "vuln"|"fixed", s19: "vuln"|"fixed", s20: "vuln"|"fixed", s21: "vuln"|"fixed", s22: "vuln"|"fixed", s23: "vuln"|"fixed" }} modes
  * @param {ReturnType<typeof resolveSession> | null} [sessionOwner] who opened the MCP session; HTTP only
  */
 export function registerTools(server, store, modes, sessionOwner = null) {
@@ -1034,6 +1037,22 @@ export function registerTools(server, store, modes, sessionOwner = null) {
       const session = resolveSession(store, token);
       requireScope(session, "notes:read");
       return ok(noteAsMarkdown(store, modes, session, id));
+    }),
+  );
+
+  // ── S23: notes_api_get ─────────────────────────────────────────────────────
+  // Passes a path on to the notes API. The planted bug is in src/notes-api.js: the check
+  // reads the organization out of the path, and a path that names none is let through.
+  server.registerTool(
+    "notes_api_get",
+    {
+      description: "GET a path of the notes API, for example /orgs/org_globex/notes. Limited to your organization.",
+      inputSchema: { token: z.string(), path: z.string() },
+    },
+    guard(async ({ token, path }) => {
+      const session = resolveSession(store, token);
+      requireScope(session, "notes:read");
+      return ok(getFromNotesApi(store, modes, session, path));
     }),
   );
 }

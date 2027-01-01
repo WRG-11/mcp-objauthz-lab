@@ -1,7 +1,8 @@
 # Challenges
 
-Twenty-two independent BOLA scenarios, each runnable in under 5 minutes.
-Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
+Twenty-three independent BOLA scenarios, each runnable in under 5 minutes.
+New to this? Start with S1, S4, S16 and S19, which are marked Beginner. After that, take them in any
+order. Solutions are in [`../solutions/`](../solutions/).
 
 | # | File | Pattern | Difficulty |
 |---|---|---|---|
@@ -27,6 +28,7 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
 | S20 | [s20.md](s20.md) | Credential fallback: a missing key is replaced by the server's own (HTTP transport) | Beginner–Intermediate |
 | S21 | [s21.md](s21.md) | Shared client: the first caller's identity serves everybody after | Intermediate |
 | S22 | [s22.md](s22.md) | The other door: the check stands on the REST route, not on the MCP tool (HTTP transport) | Beginner–Intermediate |
+| S23 | [s23.md](s23.md) | Nothing to check: a path the check cannot read is let through | Beginner–Intermediate |
 
 ## Ground rules
 
@@ -34,10 +36,10 @@ Solve them in any order. Solutions are in [`../solutions/`](../solutions/).
   or over HTTP on `127.0.0.1` for S10, S11, S16, S18, S20 and S22.
 - Use any MCP client (the included `poc/exploit.js`, Claude Desktop, Cursor, etc.).
 - Do not modify server source; only change tool/resource arguments and request headers.
-- `node challenge.js s2` leaves S2 vulnerable and sets the other twenty-one to `fixed`.
+- `node challenge.js s2` leaves S2 vulnerable and sets the other twenty-two to `fixed`.
   Add `--fixed` to close S2 as well and check that your exploit stops working.
 - Every scenario defaults to `vuln` when its variable is unset. Run the bare
-  `node src/server.js` and all twenty-two bugs are live at once: as an ordinary user you
+  `node src/server.js` and all twenty-three bugs are live at once: as an ordinary user you
   can reach another org's data through many different tools/resources, which makes S1
   ("find the one tool") unanswerable and turns the rest into guess-which-one-was-meant.
   The variables are in [`docs/configuration.md`](../docs/configuration.md).
